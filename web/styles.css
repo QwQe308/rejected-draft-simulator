@@ -160,6 +160,30 @@ h3 {
 .brand h1 { font-size: 26px; line-height: 1.1; letter-spacing: -.025em; }
 .brand p { margin-top: 4px; color: var(--muted-dark); font-size: 13px; }
 
+.language-picker { position: relative; grid-row: 1; grid-column: 2; justify-self: end; z-index: 5; }
+.log-heading { position: relative; padding-inline-end: 118px; }
+.log-heading .language-picker { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
+.language-trigger, .language-options button {
+  min-height: 38px;
+  padding: 5px 10px;
+  color: var(--ink);
+  background: var(--paper-alt);
+  border: 1px solid var(--paper-line);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.language-options {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  min-width: 100%;
+  border: 1px solid var(--paper-line);
+  background: var(--paper-alt);
+}
+.language-options button { display: block; width: 100%; text-align: start; border: 0; }
+.language-options button:is(:hover, :focus-visible, [aria-pressed="true"]) { background: var(--paper-grid); }
+
 .resource-strip {
   display: grid;
   grid-template-columns: repeat(6, minmax(120px, 1fr));
@@ -1114,7 +1138,7 @@ body[data-density="dense"] td {
     display: none;
   }
 
-  .topbar { grid-template-columns: 1fr; gap: 2px; }
+  .topbar { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
 
   .resource-strip {
     grid-template-columns: 1fr 1fr;

@@ -1,3 +1,4 @@
+import { sketchName, t } from "./i18n.js";
 import { initAutoRedraw } from "./auto-redraw.js";
 
 const POLL_MS = 4000;
@@ -47,17 +48,17 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
       row.toggleAttribute("hidden", !present);
       if (present) {
         hasMatch = true;
-        const detail = snapshot.beatenThisRun?.includes(id) ? "On board · Beaten this run" : "On board";
+        const detail = snapshot.beatenThisRun?.includes(id) ? t("ON_BOARD_BEATEN") : t("ON_BOARD");
         const note = row.querySelector("small");
         if (note.textContent !== detail) note.textContent = detail;
       }
     }
-    const message = snapshot && !hasMatch ? "No watched targets on this board" : text;
+    const message = snapshot && !hasMatch ? t("NO_WATCHED_TARGETS") : text;
     if (result.textContent !== message) result.textContent = message;
     matches.toggleAttribute("hidden", !hasMatch);
     const { slotName, redrawCount, framed } = snapshot ?? {};
-    const boardInfo = [redrawCount != null && `Redraw #${redrawCount}`, slotName,
-      framed && `Selected Framed ${framed.present}/${framed.selected}`].filter(Boolean).join(" · ");
+    const boardInfo = [redrawCount != null && t("REDRAW_NUMBER", { count: redrawCount }), slotName,
+      framed && t("SELECTED_FRAMED_COUNT", framed)].filter(Boolean).join(" · ");
     if (meta.textContent !== boardInfo) meta.textContent = boardInfo;
     status.toggleAttribute("hidden", !snapshot && !text);
     updateStale();
@@ -70,7 +71,7 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
       renderStatus("", snapshot);
     } catch (error) {
       if (signal.aborted) return;
-      renderStatus(`Waiting for the Steam save. ${error.message}`);
+      renderStatus(t("WAITING_FOR_STEAM_SAVE", { error: error.message }));
     }
     if (!signal.aborted) timer = window.setTimeout(() => poll(signal), POLL_MS);
   }
@@ -79,11 +80,11 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
     window.clearTimeout(timer);
     controller?.abort();
     if (!enabled.checked) return renderStatus("");
-    if (!ids.size) return renderStatus("Add a target to start watching.");
-    if (!catalog.size) return renderStatus("Waiting for the Steam target catalog.");
-    if ([...ids].every(id => !catalog.has(id))) return renderStatus("Remove unavailable sketches from your watched targets.");
+    if (!ids.size) return renderStatus(t("ADD_TARGET_TO_WATCH"));
+    if (!catalog.size) return renderStatus(t("WAITING_STEAM_CATALOG"));
+    if ([...ids].every(id => !catalog.has(id))) return renderStatus(t("REMOVE_UNAVAILABLE_TARGETS"));
     controller = new AbortController();
-    renderStatus("Reading the active Steam slot…");
+    renderStatus(t("READING_STEAM_SLOT"));
     void poll(controller.signal);
   }
 
@@ -91,15 +92,15 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
     const button = document.createElement("button");
     button.type = "button";
     button.className = "watch-action watch-plan";
-    button.textContent = "Plan";
-    button.setAttribute("aria-label", `Plan for ${name} in Steam slot`);
+    button.textContent = t("PLAN");
+    button.setAttribute("aria-label", t("PLAN_FOR_STEAM_SKETCH", { name }));
     button.disabled = planningBusy;
     button.addEventListener("click", () => planInSteamSlot(id));
     return button;
   }
 
   function renderTargets() {
-    const options = [new Option("Choose a sketch", "")];
+    const options = [new Option(t("CHOOSE_SKETCH"), "")];
     for (const [id, name] of catalog) {
       if (!ids.has(id)) options.push(new Option(name, id));
     }
@@ -115,8 +116,8 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "watch-action watch-remove";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", `Remove ${name}`);
+      remove.textContent = t("REMOVE");
+      remove.setAttribute("aria-label", t("REMOVE_SKETCH", { name }));
       remove.addEventListener("click", () => {
         ids.delete(id);
         saveTargets();
@@ -175,7 +176,7 @@ export function initRedrawWatch({ storage, api, planInSteamSlot, reloadSteamSlot
     },
     setCatalog(targets) {
       catalog = new Map(targets.filter(({ id, rarity }) => rarity !== "custom" && !id.startsWith("training_dummy_"))
-        .sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name }) => [id, name]));
+        .sort((a, b) => a.name.localeCompare(b.name)).map(target => [target.id, sketchName(target)]));
       renderTargets();
       restart();
     },

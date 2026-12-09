@@ -1,3 +1,4 @@
+import { t } from "./i18n.js";
 import { validRedrawMinimums } from "./redraw-minimums.js";
 
 const PRESET_STORAGE_KEY = "rejectedDraftSimulator.whatIfPresets.v1";
@@ -44,31 +45,31 @@ function choice(labelText, options) {
 function loadoutEditor(index, initial, remove, save) {
   const block = element("details", "", "disclosure");
   block.open = true;
-  const defaultName = `Loadout ${index}`;
+  const defaultName = t("LOADOUT_INDEX", { index });
   const title = element("summary", initial?.name ?? defaultName);
   const content = element("div", "", "tool-content");
   const grid = element("div", "", "compact-grid");
-  const name = field("Loadout name", { name: "name", value: initial?.name ?? defaultName, maxLength: 80, required: true });
+  const name = field(t("LOADOUT_NAME"), { name: "name", value: initial?.name ?? defaultName, maxLength: 80, required: true });
   name.input.addEventListener("input", () => { title.textContent = name.input.value.trim() || defaultName; });
-  const route = field("Route fights in order", { name: "routeIds", maxLength: 808, value: initial?.routeIds.join(", ") });
-  const boosted = field("Reward Booster sketches", { name: "boostedIds", maxLength: 202, value: initial?.boostedIds.join(", ") });
-  const erased = field("Precise Eraser sketches", { name: "erasedIds", maxLength: 808, value: initial?.erasedIds.join(", ") });
-  const guarantees = field("Additional redraw guarantees", { name: "guaranteedIds", maxLength: 1212,
+  const route = field(t("ORDERED_FIGHTS"), { name: "routeIds", maxLength: 808, value: initial?.routeIds.join(", ") });
+  const boosted = field(t("BOOSTED_SKETCHES"), { name: "boostedIds", maxLength: 202, value: initial?.boostedIds.join(", ") });
+  const erased = field(t("ERASED_SKETCHES"), { name: "erasedIds", maxLength: 808, value: initial?.erasedIds.join(", ") });
+  const guarantees = field(t("ADDITIONAL_GUARANTEES"), { name: "guaranteedIds", maxLength: 1212,
     value: initial?.guaranteedIds.join(", ") });
   grid.append(name.label, route.label, boosted.label, erased.label, guarantees.label);
   const options = element("details", "", "disclosure");
   const extras = element("div", "", "compact-grid");
-  const sketch = field("Meditation sketch", { name: "meditationSketch", maxLength: 100, value: initial?.meditation?.sketchId });
-  const stats = field("Rolled meditation stats", { name: "meditationStats", maxLength: 505, value: initial?.meditation?.stats.join(", ") });
-  const zone = choice("Meditation zone", [["gold", "Gold"], ["teal", "Teal"], ["normal", "Normal"]]);
+  const sketch = field(t("MEDITATION_SKETCH"), { name: "meditationSketch", maxLength: 100, value: initial?.meditation?.sketchId });
+  const stats = field(t("MEDITATION_STATS"), { name: "meditationStats", maxLength: 505, value: initial?.meditation?.stats.join(", ") });
+  const zone = choice(t("MEDITATION_ZONE"), [["gold", t("GOLD_ZONE")], ["teal", t("TEAL_ZONE")], ["normal", t("NORMAL_ZONE")]]);
   zone.select.value = initial?.meditation?.zone ?? "gold";
-  const minimums = field("Rarity minimums", { name: "minimums", placeholder: "scrap=1, rough=3", maxLength: 100,
+  const minimums = field(t("RARITY_MINIMUMS"), { name: "minimums", placeholder: "scrap=1, rough=3", maxLength: 100,
     value: Object.entries(initial?.minimums ?? {}).map(([rarity, amount]) => `${rarity}=${amount}`).join(", ") });
   extras.append(sketch.label, stats.label, zone.label, minimums.label);
-  options.append(element("summary", "Meditation and rarity minimums"), extras);
-  const removeButton = button("Remove loadout");
+  options.append(element("summary", t("MEDITATION_MINIMUMS")), extras);
+  const removeButton = button(t("REMOVE_LOADOUT"));
   removeButton.addEventListener("click", remove);
-  const saveButton = button("Save preset");
+  const saveButton = button(t("SAVE_PRESET"));
   saveButton.addEventListener("click", () => { if (name.input.reportValidity()) save(read); });
   const actions = element("div", "", "tool-actions");
   actions.append(saveButton, removeButton);
@@ -131,7 +132,7 @@ const displayStat = {
 
 function renderComparison(result, comparison, useLoadout) {
   const { rows, budget, targetName, attemptGoal, search } = comparison;
-  const heading = element("h3", `Loadouts for ${targetName}`);
+  const heading = element("h3", t("LOADOUTS_FOR", { target: targetName }));
   const budgetLine = element("p", `${budget.fightTrials} trials per fight · ${budget.redrawTrials} draws per loadout · ${budget.maxSeconds} s fight limit`);
   const tableWrapper = element("div", "", "table-wrap");
   tableWrapper.tabIndex = 0;
@@ -139,14 +140,14 @@ function renderComparison(result, comparison, useLoadout) {
   tableWrapper.setAttribute("aria-label", "Loadout comparison table");
   const table = element("table");
   const head = table.createTHead().insertRow();
-  for (const label of ["Loadout", "Current board win", "Target on redraw", "Full set on redraw", `Attempts for ${percent(attemptGoal)}`]) {
+  for (const label of ["Loadout", t("CURRENT_BOARD_WIN"), "Target on redraw", "Full set on redraw", `Attempts for ${percent(attemptGoal)}`]) {
     const cell = element("th", label);
     cell.scope = "col";
     head.append(cell);
   }
   const body = table.createTBody();
   const explanations = element("ul");
-  const sort = choice("Sort loadouts", [["input", "Entered order"], ["fight", "Current board win"],
+  const sort = choice(t("SORT_LOADOUTS"), [["input", t("ENTERED_ORDER")], ["fight", t("CURRENT_BOARD_WIN")],
     ["target", "Target on redraw"], ["full", "Full set on redraw"]]);
   const rowEntries = [];
   for (const { loadout, redraw, fight } of rows) {
@@ -168,7 +169,7 @@ function renderComparison(result, comparison, useLoadout) {
       if (ids.length) details.append(element("p", `${label} · ${ids.join(", ")}`));
     }
     if (payout) {
-      details.append(element("p", "Target odds assume route victories and include the chance that the payout leaves the target available."));
+      details.append(element("p", t("ROUTE_PAYOUT_ASSUMPTION")));
       if (!payout.complete) details.append(element("p", percent(payout.unexaminedProbability) + " of payout outcomes exceeded the search budget."));
       const outcomes = element("ul");
       for (const branch of payout.branches) {
@@ -184,7 +185,7 @@ function renderComparison(result, comparison, useLoadout) {
         details.append(element("p", `At the lower bound, allow ${fight.cautiousAttempts} attempts for ${percent(attemptGoal)}.`));
       }
       if (fight.steps.length) {
-        details.append(element("p", "Target odds assume the route fights were won."));
+        details.append(element("p", t("ROUTE_VICTORY_ASSUMPTION")));
       }
     } else details.append(element("p", `Current board · ${fight.reason}`));
     if (fight.status === "ok" || payout) {
@@ -192,7 +193,7 @@ function renderComparison(result, comparison, useLoadout) {
         details.append(element("p", `Meditation · ${fight.meditation.sketchId} · ${fight.meditation.stats.join(", ")} · ${fight.meditation.cooldownSeconds} s cooldown`));
       }
       if (fight.sensitivity.length) {
-        details.append(element("p", "Win chance change with one stat increased by 10%"));
+        details.append(element("p", t("STAT_SENSITIVITY")));
         const statsList = element("ul");
         for (const stat of fight.sensitivity) {
           const change = (stat.gain * 100).toFixed(1);
@@ -206,7 +207,7 @@ function renderComparison(result, comparison, useLoadout) {
     if (redraw.status === "ok") details.append(element("p", `${redraw.acceptedDraws}/${redraw.draws} draws accepted the rarity minimums.`));
     else details.append(element("p", `Redraw · ${redraw.reason}`));
     if (loadout.name !== "Saved setup") {
-      const use = button("Copy to editor");
+      const use = button(t("COPY_TO_EDITOR"));
       use.addEventListener("click", () => useLoadout(loadout));
       details.append(use);
     }
@@ -221,8 +222,8 @@ function renderComparison(result, comparison, useLoadout) {
   });
   tableWrapper.append(table);
   const detailGroup = element("details", "", "disclosure");
-  detailGroup.append(element("summary", "Fight samples and sensitivity"), explanations);
-  const note = element("p", "Redraw odds count which sketches appear together after the rarity minimums. Fight odds use the current build.");
+  detailGroup.append(element("summary", t("SAMPLES_AND_SENSITIVITY")), explanations);
+  const note = element("p", t("REDRAW_ODDS_HINT"));
   const controls = element("div", "", "compact-grid");
   controls.append(sort.label);
   result.replaceChildren(heading, budgetLine);
@@ -236,7 +237,7 @@ function renderComparison(result, comparison, useLoadout) {
       const failed = element("details", "", "disclosure");
       const list = element("ul");
       list.append(...search.rejected.map(({ name, reason }) => element("li", `${name} · ${reason}`)));
-      failed.append(element("summary", "Rejected combinations"), list);
+      failed.append(element("summary", t("REJECTED_COMBINATIONS")), list);
       result.append(failed);
     }
   }
@@ -256,38 +257,38 @@ export function initWhatIf({ api, requestSettings, storage = window.localStorage
   const root = document.querySelector("#whatIfContent");
   if (!root) return;
   const form = element("form", "", "tool-content");
-  const introduction = element("p", "Compare the saved setup and up to five loadouts. Separate sketch IDs with commas and repeat an ID for multiple route fights.");
+  const introduction = element("p", t("LOADOUT_INTRO"));
   const presetActions = element("div", "", "tool-actions");
-  const presetsField = choice("Saved loadout presets", []);
-  const loadPreset = button("Load preset");
-  const deletePreset = button("Delete preset");
+  const presetsField = choice(t("SAVED_LOADOUT_PRESETS"), []);
+  const loadPreset = button(t("LOAD_PRESET"));
+  const deletePreset = button(t("DELETE_PRESET"));
   presetsField.select.id = "whatIfPresetSelect";
   loadPreset.id = "whatIfLoadPreset";
   deletePreset.id = "whatIfDeletePreset";
   presetActions.append(presetsField.label, loadPreset, deletePreset);
   const editors = element("div", "", "tool-content");
   const settings = element("div", "", "compact-grid");
-  const trials = field("Trials per fight", { name: "trials", type: "number", value: "100", min: "1", max: "512", required: true });
-  const draws = field("Redraw trials per loadout", { name: "redrawTrials", type: "number", value: "500", min: "1", max: "2000", required: true });
+  const trials = field(t("TRIALS_PER_FIGHT"), { name: "trials", type: "number", value: "100", min: "1", max: "512", required: true });
+  const draws = field(t("DRAWS_PER_LOADOUT"), { name: "redrawTrials", type: "number", value: "500", min: "1", max: "2000", required: true });
   settings.append(trials.label, draws.label);
   const toolSearch = element("details", "", "disclosure");
   toolSearch.id = "whatIfToolSearch";
   const searchContent = element("div", "", "tool-content");
   const searchFields = element("div", "", "compact-grid");
   const searchInputs = [
-    ["boosterCandidates", "Booster candidates", "whatIfBoosterCandidates"],
-    ["eraserIds", "Eraser candidates", "whatIfEraserCandidates"],
-    ["guaranteeIds", "Guarantee candidates", "whatIfGuaranteeCandidates"],
-    ["meditationIds", "Meditation candidates", "whatIfMeditationCandidates"],
+    ["boosterCandidates", t("BOOSTER_CANDIDATES"), "whatIfBoosterCandidates"],
+    ["eraserIds", t("ERASER_CANDIDATES"), "whatIfEraserCandidates"],
+    ["guaranteeIds", t("GUARANTEE_CANDIDATES"), "whatIfGuaranteeCandidates"],
+    ["meditationIds", t("MEDITATION_CANDIDATES"), "whatIfMeditationCandidates"],
   ].map(([name, label, id]) => field(label, { name, id, maxLength: 404 }));
   searchFields.append(...searchInputs.map(({ label }) => label));
-  const searchHint = element("p", "Enter up to four sketch IDs per tool. Each combination uses the first loadout’s route. Meditation candidates need a guaranteed Gold roll.");
+  const searchHint = element("p", t("TOOL_SEARCH_HINT"));
   searchContent.append(searchFields, searchHint);
-  toolSearch.append(element("summary", "Search tool combinations"), searchContent);
+  toolSearch.append(element("summary", t("SEARCH_TOOL_COMBINATIONS")), searchContent);
   const actions = element("div", "", "tool-actions");
-  const compare = button("Compare loadouts", "submit");
-  const add = button("Add loadout");
-  const download = button("Download CSV");
+  const compare = button(t("COMPARE_LOADOUTS"), "submit");
+  const add = button(t("ADD_LOADOUT"));
+  const download = button(t("DOWNLOAD_CSV"));
   download.hidden = true;
   actions.append(compare, add, download);
   const status = element("p");
@@ -357,7 +358,7 @@ export function initWhatIf({ api, requestSettings, storage = window.localStorage
   }
   function useLoadout(loadout) {
     if (entries.length >= MAX_EDITORS) {
-      status.textContent = "Remove a loadout before adding another.";
+      status.textContent = t("LOADOUT_LIMIT");
       return;
     }
     clear();
@@ -388,14 +389,14 @@ export function initWhatIf({ api, requestSettings, storage = window.localStorage
     clear();
     const saved = requestSettings();
     if (!saved.targetId) {
-      status.textContent = "Load a full Steam save and choose a target first.";
+      status.textContent = t("LOAD_STEAM_AND_TARGET");
       return;
     }
     controller = new AbortController();
     const { signal } = controller;
     const requestKey = JSON.stringify(saved);
     compare.disabled = true;
-    status.textContent = "Comparing fight outcomes and redraws…";
+    status.textContent = t("COMPARING_LOADOUTS");
     try {
       const loadouts = entries.map(entry => entry.read()).filter(loadout =>
         loadout.routeIds.length || loadout.boostedIds.length || loadout.erasedIds.length || loadout.guaranteedIds.length ||
@@ -407,7 +408,7 @@ export function initWhatIf({ api, requestSettings, storage = window.localStorage
       }) });
       if (signal.aborted) return;
       if (JSON.stringify(requestSettings()) !== requestKey) {
-        status.textContent = "The save or target changed. Compare the current selection again.";
+        status.textContent = t("COMPARE_NEW_SELECTION");
         return;
       }
       if (payload.status !== "ok") {
@@ -416,7 +417,7 @@ export function initWhatIf({ api, requestSettings, storage = window.localStorage
       }
       comparison = payload;
       renderComparison(result, payload, useLoadout);
-      status.textContent = `${payload.rows.length} loadouts compared.`;
+      status.textContent = t("LOADOUTS_COMPARED", { count: payload.rows.length });
       download.hidden = false;
     } catch (error) {
       if (!signal.aborted) status.textContent = error.message;

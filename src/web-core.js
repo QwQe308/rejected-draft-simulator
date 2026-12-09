@@ -1036,19 +1036,25 @@ function describeBoardStatus(target, board) {
 
 function describeNextAction(recommendation, activeSketches, planningTarget, boardStatus, softcap) {
   if (recommendation.qPlan) return describeBoardQ(recommendation.qPlan);
+  const titleSketch = { id: planningTarget.id, name: planningTarget.name ?? planningTarget.id };
   if (recommendation.action === "target_complete") {
     const limit = recommendation.victoryLimit;
     return { type: "target_complete", title: `${planningTarget.name ?? planningTarget.id} reached the victory limit`,
+      titleKey: "ACTION_TARGET_COMPLETE", titleSketch, detailMessages: [{ key: "ACTION_REWARD_PROGRESS", values: { limit } }],
       detail: `Reward progress is ${limit}/${limit}. Choose another target or change your farming goal.` };
   }
   const row = activeSketches.find((item) => item.id === recommendation.targetId);
   const farm = recommendation.farm && describeTargetFarm(recommendation);
   if (recommendation.action === "no_target_farm" || recommendation.action === "buy_upgrades") {
     return { type: recommendation.action, title: recommendation.action === "buy_upgrades"
-      ? `Buy upgrades for ${recommendation.farm.targetName}` : "No gain found in short farms", ...farm };
+      ? `Buy upgrades for ${recommendation.farm.targetName}` : "No gain found in short farms",
+      titleKey: recommendation.action === "buy_upgrades" ? "ACTION_BUY_UPGRADES" : "ACTION_NO_FARM_GAIN",
+      titleSketch, ...farm };
   }
   if (row && recommendation.action === "increase_trials") return {
     type: "uncertain", targetId: row.id, trials: row.trials, title: `Run more trials for ${row.name}`,
+    titleKey: "ACTION_RUN_MORE_TRIALS", titleSketch: { id: row.id, name: row.name },
+    detailMessages: [{ key: "ACTION_WIN_INTERVAL" }],
     detail: "The 95% win-rate interval crosses the 50% fight threshold.",
   };
   if (row) {
@@ -1062,6 +1068,13 @@ function describeNextAction(recommendation, activeSketches, planningTarget, boar
       type: target ? "target" : "farm",
       batch: optionalRematch ? undefined : recommendation.batch,
       title: meditation ? `Meditate on ${meditation.name}` : `${rematch ? "Rematch" : singleFight ? "Fight" : "Farm"} ${row.name}`,
+      titleKey: meditation ? "ACTION_MEDITATE" : rematch ? "ACTION_REMATCH" : singleFight ? "ACTION_FIGHT" : "ACTION_FARM",
+      titleSketch: meditation ? { id: meditation.id, name: meditation.name } : { id: row.id, name: row.name },
+      ...(!showFarm && { detailMessages: [
+        { key: "ACTION_ODDS_TIME", values: { chance: percentLabel(row.winRate), time: row.p90Seconds, censored: row.p90Censored } },
+        ...(optionalRematch ? [{ key: "ACTION_NO_MORE_GAIN" }] : []),
+        ...(recommendation.reason === "best_board_reward_rate" ? [{ key: "REASON_BEST_BOARD_REWARD_RATE" }] : []),
+      ] }),
       detail: showFarm ? farm.detail + (target ? ` Fight time (p90) is ${secondsLabel(row.p90Seconds, row.p90Censored)}.` : "")
         : `Win chance ${percentLabel(row.winRate)} · p90 ${secondsLabel(row.p90Seconds, row.p90Censored)}.`
         + (optionalRematch ? " Further farming has no projected net gain." : "")
@@ -1071,7 +1084,8 @@ function describeNextAction(recommendation, activeSketches, planningTarget, boar
   }
   if (softcap?.decision === "wait_softcap") {
     return {
-      type: "softcap", title: "Wait for softcap",
+      type: "softcap", title: "Wait for softcap", titleKey: "ACTION_WAIT_SOFTCAP",
+      detailMessages: [{ reason: softcap.reason, values: { time: softcap.secondsToSoftcap } }],
       detail: [softcap.secondsToSoftcap == null ? null : secondsLabel(softcap.secondsToSoftcap),
         describeDecisionReason(softcap.reason)].filter(Boolean).join(" · "),
     };
@@ -1079,18 +1093,24 @@ function describeNextAction(recommendation, activeSketches, planningTarget, boar
   const name = planningTarget.name ?? planningTarget.id;
   if (boardStatus === "hidden") {
     return { type: "unavailable", title: `${name} is hidden`,
+      titleKey: "ACTION_TARGET_HIDDEN", titleSketch, detailMessages: [{ key: "ACTION_HIDDEN_DETAIL" }],
       detail: "This opponent is on the analyzed board and hidden from available fights." };
   }
   if (boardStatus === "absent") {
-    return { type: "redraw", title: `Redraw for ${name}`, detail: `${name} is outside the analyzed board.` };
+    return { type: "redraw", title: `Redraw for ${name}`, titleKey: "ACTION_REDRAW_FOR", titleSketch,
+      detailMessages: [{ key: "ACTION_ABSENT_DETAIL", sketch: titleSketch }],
+      detail: `${name} is outside the analyzed board.` };
   }
   let detail = describeDecisionReason(recommendation.reason);
+  const detailMessages = [{ reason: recommendation.reason }];
   if (recommendation.reason === "all_visible_sketches_have_low_odds" && activeSketches.length) {
     const best = activeSketches[0]; // Active rows are ranked by win rate.
     const sample = best.winRate === 0 && best.trials > 0 ? `0 wins in ${best.trials} trials` : percentLabel(best.winRate);
     detail += ` Best chance: ${best.name} (${sample}).`;
+    detailMessages.push({ key: "ACTION_BEST_CHANCE", sketch: { id: best.id, name: best.name },
+      values: { chance: percentLabel(best.winRate), zeroWins: best.winRate === 0 && best.trials > 0 ? best.trials : null } });
   }
-  return { type: "redraw", title: "Consider redraw", detail };
+  return { type: "redraw", title: "Consider redraw", titleKey: "ACTION_CONSIDER_REDRAW", detail, detailMessages };
 }
 
 function percentLabel(value) {

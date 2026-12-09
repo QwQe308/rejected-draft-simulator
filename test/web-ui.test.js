@@ -15,7 +15,8 @@ test("web UI selects auto trials by default", () => {
 test("web UI visible copy is English", () => {
   const html = fs.readFileSync(path.join(projectRoot, "web", "index.html"), "utf8");
   const app = fs.readFileSync(path.join(projectRoot, "web", "app.js"), "utf8");
-  const combined = `${html}\n${app}`;
+  const english = fs.readFileSync(path.join(projectRoot, "web", "locales", "en.js"), "utf8");
+  const combined = `${html}\n${app}\n${english}`;
 
   assert.match(html, /<html lang="en">/);
   for (const expected of [

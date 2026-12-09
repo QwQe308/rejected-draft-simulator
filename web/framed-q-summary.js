@@ -1,3 +1,5 @@
+import { currencyName, t } from "./i18n.js";
+
 const decisions = {
   no_framed: "No eligible Framed sketches on this board.",
   incomplete: "The projection could not cover the full comparison.",
@@ -8,10 +10,10 @@ const decisions = {
 };
 
 export function duration(seconds) {
-  if (seconds > 0 && seconds < 0.1) return `${Number(seconds.toPrecision(2))} s`;
-  if (seconds < 60) return `${Number(seconds.toFixed(1))} s`;
-  if (seconds < 3600) return `${Number((seconds / 60).toFixed(1))} min`;
-  return `${Number((seconds / 3600).toFixed(2))} h`;
+  if (seconds > 0 && seconds < 0.1) return t("UNIT_SECONDS", { amount: Number(seconds.toPrecision(2)) });
+  if (seconds < 60) return t("UNIT_SECONDS", { amount: Number(seconds.toFixed(1)) });
+  if (seconds < 3600) return t("UNIT_MINUTES", { amount: Number((seconds / 60).toFixed(1)) });
+  return t("UNIT_HOURS", { amount: Number((seconds / 3600).toFixed(2)) });
 }
 
 // Name the Concept milestones a forecast relies on the player to buy and the
@@ -21,14 +23,15 @@ const MILESTONE_NOTE_SECONDS = 30 * 24 * 3600;
 export function describeMilestoneOutlook({ manualMilestones = [], nextMilestone = null } = {}) {
   const notes = [];
   if (manualMilestones?.length) {
-    const levels = manualMilestones.map(({ currency, level, seconds }) =>
-      `${currency} ${level} ${seconds > 0 ? `at ${duration(seconds)}` : "now"}`).join(", ");
-    const single = manualMilestones.length === 1;
-    notes.push(`Assumes you buy ${levels} by hand once affordable; Steam does not autosynthesize ${single ? "this level" : "these levels"}.`);
+    const levels = manualMilestones.map(({ currency, level, seconds }) => t(seconds > 0 ? "MILESTONE_AT" : "MILESTONE_NOW", {
+      currency: currencyName(currency), level, time: seconds > 0 ? duration(seconds) : "",
+    })).join(", ");
+    notes.push(t(manualMilestones.length === 1 ? "MILESTONE_MANUAL_ONE" : "MILESTONE_MANUAL_MANY", { levels }));
   }
   if (nextMilestone && nextMilestone.seconds <= MILESTONE_NOTE_SECONDS) {
-    notes.push(`Next Concept milestone after this forecast: ${nextMilestone.currency} ${nextMilestone.level} in ${duration(nextMilestone.seconds)}${
-      nextMilestone.automatic ? ", autosynthesized" : ", bought by hand"}.`);
+    notes.push(t(nextMilestone.automatic ? "MILESTONE_NEXT_AUTO" : "MILESTONE_NEXT_MANUAL", {
+      currency: currencyName(nextMilestone.currency), level: nextMilestone.level, time: duration(nextMilestone.seconds),
+    }));
   }
   return notes.join(" ");
 }
@@ -37,9 +40,8 @@ export function describeMilestoneOutlook({ manualMilestones = [], nextMilestone 
 export function describeTimeSkips({ timeSkipsUsed = 0, timeSkipSeconds = 0 } = {}) {
   if (!(timeSkipsUsed > 0)) return "";
   const count = Number(timeSkipsUsed.toFixed(1));
-  const skips = count === 1 ? "1 Temporal Skip as soon as it is ready"
-    : `${count} Temporal Skips${Number.isInteger(count) ? "" : " on average"}, each as soon as it is ready`;
-  return `Assumes you use ${skips} (+${duration(timeSkipSeconds)} of production).`;
+  const key = count === 1 ? "TIME_SKIP_ONE" : Number.isInteger(count) ? "TIME_SKIP_MANY" : "TIME_SKIP_AVERAGE";
+  return t(key, { count, time: duration(timeSkipSeconds) });
 }
 
 export function describeForecastNotes(projection = {}) {

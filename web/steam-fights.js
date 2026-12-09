@@ -1,7 +1,9 @@
+import { language, sketchName, t } from "./i18n.js";
+
 const byId = (id) => document.getElementById(id);
 const dashboardFrame = window.frameElement?.id === "steamFightLogFrame" ? window.frameElement : null;
 const endpoint = "/api/steam-fights";
-const outcomeLabels = { win: "Victory", loss: "Defeat", timeout: "Still fighting" };
+const outcomeLabels = { win: t("VICTORY"), loss: t("DEFEAT"), timeout: t("STILL_FIGHTING_SHORT") };
 const rangeLabels = { below: "Shorter than forecast range", within: "Within forecast range",
   above: "Longer than forecast range", indeterminate: "Time limit prevents comparison" };
 const watchMessages = {
@@ -18,7 +20,7 @@ const activeWatchStatuses = new Set(["waiting", "unavailable"]);
 const numbers = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 const timeNumbers = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
 const percentages = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 2 });
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeStyle: "medium" });
+const dateTime = new Intl.DateTimeFormat(language, { dateStyle: "short", timeStyle: "medium" });
 const seconds = (value) => `${timeNumbers.format(value)} s`;
 const quantile = (value, censored) => `${censored ? "≥ " : ""}${seconds(value)}`;
 let current = null;
@@ -55,14 +57,14 @@ function busy(active) {
 }
 
 function sourceLabel(source) {
-  return source === "export" ? "Imported save" : source;
+  return source === "export" ? t("IMPORTED_SAVE") : source;
 }
 
 function pickerOption(fight) {
   const outcome = fight.outcome ?? fight.observation?.outcome;
-  const state = fight.pending ? "Forecast pending" : outcome ? outcomeLabels[outcome] : "Awaiting result";
+  const state = fight.pending ? t("FORECAST_PENDING") : outcome ? outcomeLabels[outcome] : t("WAITING_FOR_RESULT");
   const target = fight.target ?? fight.forecast.target;
-  const option = new Option(`${dateTime.format(new Date(fight.capturedAt))} · ${target.name} · ${state}`, fight.id);
+  const option = new Option(`${dateTime.format(new Date(fight.capturedAt))} · ${sketchName(target)} · ${state}`, fight.id);
   if (fight.pending) option.dataset.pending = "true";
   return option;
 }
@@ -106,8 +108,8 @@ function showFight(fight, monitorStatus, preserveDraft = false) {
   byId("emptyFights").hidden = true;
   byId("fightPickerLabel").hidden = false;
   byId("fightDetail").hidden = false;
-  byId("fightTitle").textContent = forecast.target.name;
-  byId("resultState").textContent = observation ? "Result recorded" : "Awaiting result";
+  byId("fightTitle").textContent = sketchName(forecast.target);
+  byId("resultState").textContent = observation ? "Result recorded" : t("WAITING_FOR_RESULT");
   byId("captureInfo").textContent = `${sourceLabel(fight.source)} · ${dateTime.format(new Date(fight.capturedAt))}`;
   const forecastWarnings = byId("forecastWarnings");
   forecastWarnings.replaceChildren(...warnings.map(({ message }) => {
@@ -299,7 +301,7 @@ async function loadTargets() {
   targets.sort((a, b) => a.name.localeCompare(b.name));
   const select = byId("logTarget");
   select.replaceChildren(...targets.map((target) => {
-    const option = new Option(target.name, target.id);
+    const option = new Option(sketchName(target), target.id);
     option.dataset.automaticResult = String(Boolean(target.automaticResult));
     return option;
   }));
@@ -342,7 +344,7 @@ function renderArchivePage(page, query) {
   }
   if (current) picker.value = current.id;
   else if (picker.options.length) {
-    const placeholder = new Option("Choose a saved fight", "");
+    const placeholder = new Option(t("CHOOSE_SAVED_FIGHT"), "");
     placeholder.disabled = true;
     picker.prepend(placeholder);
     picker.value = "";

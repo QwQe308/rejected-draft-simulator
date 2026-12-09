@@ -1,3 +1,5 @@
+import { gameStatName } from "./i18n.js";
+
 // Catalog records use code keys and raw integers. These helpers turn them into the labels and numbers the dashboard shows.
 const statLabels = {
   maxHp: "Max HP",
@@ -12,14 +14,14 @@ const statLabels = {
 
 export function statLabel(key) {
   const text = String(key ?? "");
-  if (Object.hasOwn(statLabels, text)) return statLabels[text];
+  if (Object.hasOwn(statLabels, text)) return gameStatName(text, statLabels[text]);
   const words = text
     .replace(/[_-]+/g, " ")
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .trim()
     .toLowerCase()
     .replace(/\bhp\b/g, "HP");
-  return words.charAt(0).toUpperCase() + words.slice(1);
+  return gameStatName(text, words.charAt(0).toUpperCase() + words.slice(1));
 }
 
 const grouped = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });

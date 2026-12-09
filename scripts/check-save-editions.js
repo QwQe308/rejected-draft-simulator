@@ -1927,11 +1927,64 @@ async function checkDashboard(browser, server, url, testDir) {
   assert.deepEqual(errors, []);
 }
 
+async function checkChineseDashboard(browser, url) {
+  const page = await browser.newPage();
+  try {
+    await page.goto(new URL("?lang=zh-CN", url).href);
+    await page.locator("#targetSelect option").first().waitFor({ state: "attached" });
+    await openDetails(page, "#advancedTools");
+    await page.locator("#trialsSelect").selectOption("100");
+    await openDetails(page, "#otherSave");
+    const save = { version: 88, meta: { profile: "steam", gameVersion: "v0.9782" }, state: {
+      availableSketches: ["little_stapler", "tangent_hydra", "vinchy"],
+      playerStats: { maxHp: 45000, attack: 3000, attackSpeed: 800, berserk: 0 },
+      fundamentals: { maxVictories: 30 }, sketchVictories: {}, currencies: {}, shopLevels: {},
+    } };
+    await page.locator("#saveInput").fill(JSON.stringify(save));
+    const response = page.waitForResponse(request => request.url().endsWith("/api/analyze"));
+    await page.locator("#runAnalyzeButton").click();
+    await completedAnalysis(response);
+    await page.locator("#strategyDecisionsList .breakdown-item").first().waitFor({ state: "attached" });
+    for (const [id, expected, previous] of [
+      ["nextActionBody", /胜率/, /Win chance|Expect the victory counter/],
+      ["boardToolsContext", /目标：刷取当前棋盘/, /Goal:/],
+      ["boardMeditationHeadline", /冥想/, /No meditation action/],
+      ["boardPivotHeadline", /创意转向/, /No Creative Pivot action/],
+      ["targetAvailability", /未出现在当前棋盘/, /Outside the current board/],
+      ["meditationStatus", /胶带粘着的香蕉/, /Duct-Taped Banana/],
+      ["forecastConfidenceLabel", /模型可信度：[高中低]/, /\blow\b|\bmedium\b|\bhigh\b/],
+      ["fightTime", /中位耗时/, /median/],
+      ["thresholds", /当前.+目标/s, /maxHp|damagePerSecond/],
+      ["strategyDecisionsList", /寻找杰作时/, /Not ready yet|If looking for a Masterpiece/],
+      ["firstWinTarget", /胶带粘着的香蕉/, /Duct-Taped Banana/],
+      ["firstWinStatus", /载入.+存档/, /Load a Steam save/],
+      ["longFarmTarget", /胶带粘着的香蕉/, /Duct-Taped Banana/],
+      ["longFarmStatus", /未出现在当前棋盘/, /The target is absent/],
+      ["redrawFarmTarget", /胶带粘着的香蕉/, /Duct-Taped Banana/],
+      ["redrawFarmSummary", /重绘|搜索/, /saved redraw settings/],
+      ["assumedBudget", /可假定的胜利次数/, /assumed victories available/],
+      ["economyBottleneckList", /货币|暂无数据/, /currency shortfall|ETA unknown/],
+      ["economyForecastList", /收益|暂无数据/, /full route|timed rewards/],
+      ["specsSource", /存档值/, /playerStats|saved/],
+      ["currentSpecsGrid", /生命|护甲/, /\bATK\b|\bAPN\b/],
+      ["modelBuildStatus", /Steam 构建/, /Encounter parameters/],
+      ["whyResultList", /失败原因|建议阈值/, /Failure:|is below practical target/],
+      ["sanityChecksList", /胜率/, /may be suspicious/],
+      ["mechanicWarningsList", /免疫|易伤/, /Target has immunities|vulnerability scaling/],
+    ]) {
+      const copy = await page.locator("#" + id).textContent();
+      assert.match(copy, expected, id);
+      assert.doesNotMatch(copy, previous, id);
+    }
+  } finally { await page.close(); }
+}
+
 const browser = process.env.RD_TEST_BROWSER === "firefox" ? await firefox.launch() : await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || "chrome", headless: true });
 const scenarios = [
   ["AnalysisInputs", (browser, server, url, testDir) => checkAnalysisInputs(browser, server, url)],
   ["FirstRunAndStorage", (browser, server, url, testDir) => checkFirstRunAndStorage(browser, url)],
   ["Dashboard", (browser, server, url, testDir) => checkDashboard(browser, server, url, testDir)],
+  ["ChineseDashboard", (browser, server, url) => checkChineseDashboard(browser, url)],
   ["CompanionAndLibrary", (browser, server, url, testDir) => checkCompanionAndLibrary(browser, url.slice(0, -1))],
   ["ResearchLibrary", (browser, server, url, testDir) => checkResearchLibrary(browser, url)],
   ["LoadoutsAndRouteLimit", (browser, server, url, testDir) => checkLoadoutsAndRouteLimit(browser, url)],

@@ -1,3 +1,5 @@
+import { sketchName, t } from "./i18n.js";
+
 const names = { direct: "Fight now", shop: "Buy upgrades, then fight", farm: "Farm one win, then fight" };
 const unavailable = { no_purchases: "No affordable upgrades", no_helper: "No helper on this board",
   helper_unavailable: "Helper unavailable on this board", reward_range: "Projection exceeds the supported range",
@@ -23,7 +25,7 @@ export function initFirstWin({ api, requestSettings }) {
     controller?.abort();
     submit.disabled = false;
     output.replaceChildren();
-    status.textContent = "Compare your chance of beating the target before the session ends.";
+    status.textContent = t("FIRST_WIN_COMPARE_HINT");
   }
   form.addEventListener("input", clear);
   form.addEventListener("submit", async event => {
@@ -92,10 +94,10 @@ export function initFirstWin({ api, requestSettings }) {
   });
   return next => {
     clear();
-    document.querySelector("#firstWinTarget").textContent = next?.target?.name ?? "";
+    document.querySelector("#firstWinTarget").textContent = sketchName(next?.target) ?? "";
     form.hidden = !Array.isArray(next?.longFarmBoosters) || next.targetBoardStatus !== "available";
     if (form.hidden) {
-      status.textContent = "Load a Steam save and choose a target on its board.";
+      status.textContent = t("STEAM_BOARD_TARGET_HINT");
       return;
     }
     const helpers = next.activeSketches.filter(row => row.id !== next.target.id && !row.hidden && row.remainingToMax > 0);
@@ -103,7 +105,7 @@ export function initFirstWin({ api, requestSettings }) {
     const ranked = next.recommendation?.farm?.rankedHelperIds ?? [];
     shortlist = [...new Set([...ranked, ...quickWins.map(row => row.id), ...helpers.map(row => row.id)])].slice(0, 3);
     const autoLabel = shortlist.length ? "Compare top helpers (" + shortlist.length + " of " + helpers.length + ")" : "No available helpers";
-    helper.replaceChildren(new Option(autoLabel, ""), ...helpers.map(row => new Option(row.name, row.id)));
+    helper.replaceChildren(new Option(autoLabel, ""), ...helpers.map(row => new Option(sketchName(row), row.id)));
     helper.disabled = !helpers.length;
   };
 }

@@ -4,6 +4,7 @@ import { describeFarmOpening } from "./target-farm-summary.js";
 import { readAnalysisResponse } from "./analysis-response.js";
 import { describeVerifiedFarm, renderFarmVerification } from "./farm-verification.js";
 import { decisionTone } from "./decision-tone.js";
+import { sketchName, t } from "./i18n.js";
 
 const reasons = {
   steam_only: "Load a full Steam save.",
@@ -135,7 +136,7 @@ export function initLongFarm({ api, requestSettings }) {
     decision.hidden = true;
     shortAction.hidden = false;
     showDetails = false;
-    shortcut.textContent = "Find a multi-step farm route";
+    shortcut.textContent = t("FIND_MULTI_STEP_ROUTE");
     checkpointForecast = null;
     track(null);
     controller?.abort();
@@ -146,27 +147,27 @@ export function initLongFarm({ api, requestSettings }) {
 
   function prompt() {
     const goal = analysis.farmWinGoal;
-    status.textContent = `Win goal ${rate(goal)}. Start from saved victories and buy affordable stat upgrades after farming helpers.`;
+    status.textContent = t("LONG_FARM_GOAL", { chance: rate(goal) });
   }
 
   function setAnalysis(next) {
     showSession(next);
     clear();
     analysis = next;
-    target.textContent = next?.target?.name ?? "";
+    target.textContent = sketchName(next?.target) ?? "";
     form.hidden = true;
     shortcut.hidden = true;
     if (!next || !Array.isArray(next.longFarmBoosters)) {
-      status.textContent = "Load a Steam save and choose a target on its board.";
+      status.textContent = t("STEAM_BOARD_TARGET_HINT");
       return;
     }
     if (next.targetBoardStatus !== "available") {
-      const boardMessages = { hidden: reasons.target_hidden, completed: reasons.target_maxed, absent: reasons.target_off_board };
-      status.textContent = boardMessages[next.targetBoardStatus] ?? reasons.board_missing;
+      const boardMessages = { hidden: "LONG_FARM_TARGET_HIDDEN", completed: "LONG_FARM_TARGET_MAXED", absent: "LONG_FARM_TARGET_ABSENT" };
+      status.textContent = t(boardMessages[next.targetBoardStatus] ?? "LONG_FARM_BOARD_MISSING");
       return;
     }
     const options = [...next.longFarmBoosters].sort((a, b) => a.name.localeCompare(b.name));
-    booster.replaceChildren(new Option("Use saved boosters", ""), ...options.map(item => new Option(item.name, item.id)));
+    booster.replaceChildren(new Option(t("SAVED_BOOSTERS"), ""), ...options.map(item => new Option(sketchName(item), item.id)));
     booster.disabled = options.length === 0;
     booster.value = options.some(item => item.id === savedChoice) ? savedChoice : "";
     form.hidden = false;

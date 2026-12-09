@@ -11,6 +11,7 @@ The full game is distributed through [Steam](https://store.steampowered.com/app/
 The following materials derive from the game:
 
 - `data/steam-catalog.json` contains normalized sketch statistics, rewards and the installed Steam build metadata.
+- `web/locales/en.js` and `web/locales/zh-CN.js` include sketch names, rarity names, currency names and stat labels from the Steam build 27222381 language assets.
 - `src/combat/steam-universes.js` contains game-derived universe modifiers and stat groups.
 - `data/artistLinks.js`: downloaded game data, including sketch records, text,
   artist references, and links.

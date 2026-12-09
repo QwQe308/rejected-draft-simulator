@@ -1,3 +1,5 @@
+import { rarityName, t } from "./i18n.js";
+
 // The server owns the search. Reloading or opening another tab only reads its state.
 export function initAutoRedraw({ api, getTargets, nameFor }) {
   const mode = document.querySelector("#autoRedrawMode");
@@ -26,15 +28,15 @@ export function initAutoRedraw({ api, getTargets, nameFor }) {
       }
     }
     const labels = ["Scrap", "Rough", "Framed", "Opus", "Masterpiece"];
-    const activeMins = active ? state.minimums.map((n, i) => n && `${n} ${labels[i]}`).filter(Boolean).join(", ") : "";
-    criteria.textContent = active ? `Minimums: ${activeMins || "none"}.` : mode.value === "q"
-      ? "Requires 23 Rough, 12 Framed and 1 Opus. Set Scrap and Masterpiece to zero." : "Uses the rarity minimums set in the game.";
+    const activeMins = active ? state.minimums.map((n, i) => n && `${n} ${rarityName(labels[i])}`).filter(Boolean).join(", ") : "";
+    criteria.textContent = active ? t("AUTO_REDRAW_MINIMUMS", { minimums: activeMins || t("NONE") }) : mode.value === "q"
+      ? t("AUTO_REDRAW_Q_MINIMUMS") : t("REDRAW_MINIMUMS_HINT");
     let text = actionError || state?.message || "";
     if (active) text = [text, state.targets.map(nameFor).join(" or "), activeMins].filter(Boolean).join(" · ");
     if (!actionError && state?.phase === "matched") text += " " + state.hits.map(nameFor).join(", ");
     if (!text && panel.open) {
-      if (state?.supported === false) text = "Automatic redraw requires the Windows Steam game.";
-      else if (!targets().length) text = "Add a watched sketch or choose the Q targets.";
+      if (state?.supported === false) text = t("AUTO_REDRAW_WINDOWS_ONLY");
+      else if (!targets().length) text = t("ADD_WATCH_OR_Q");
     }
     if (message.textContent !== text) message.textContent = text;
   }

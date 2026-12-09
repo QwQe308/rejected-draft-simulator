@@ -1,4 +1,5 @@
 import { duration, formatPendingQ } from "./framed-q-summary.js";
+import { gameStatName, labelForCode, language, rarityName, sketchName, t } from "./i18n.js";
 
 const percent = value => `${(value * 100).toFixed(1)}%`;
 
@@ -10,15 +11,16 @@ function element(tag, text, className) {
 }
 
 function statLabel(stat) {
-  return String(stat)
+  const fallback = String(stat)
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .replace(/\bhp\b/g, "HP")
     .replace(/\bdmg\b/g, "damage");
+  return gameStatName(stat, fallback);
 }
 
 function rarityLabel(rarity) {
-  return rarity ? rarity.charAt(0).toUpperCase() + rarity.slice(1) : "";
+  return rarity ? rarityName(rarity.charAt(0).toUpperCase() + rarity.slice(1)) : "";
 }
 
 function formatBonusPercent(multiplier) {
@@ -34,9 +36,9 @@ export function formatZeroBuffNote(stats = []) {
   const labels = stats.map(statLabel);
   const list = labels.length > 1 ? `${labels.slice(0, -1).join(", ")} and ${labels.at(-1)}` : labels[0];
   const subject = list.charAt(0).toUpperCase() + list.slice(1);
-  return labels.length > 1
-    ? ` ${subject} are 0 in your build, so those buffs have no effect.`
-    : ` ${subject} is 0 in your build, so that buff has no effect.`;
+  return " " + t(labels.length > 1 ? "MED_BUFF_ZERO_MANY" : "MED_BUFF_ZERO_ONE", {
+    stats: language === "en" ? subject : labels.join("、"),
+  });
 }
 
 function formatRollList(bestRolls = []) {
@@ -47,29 +49,10 @@ function formatRollList(bestRolls = []) {
 
 function meditationStatsSummary(item, profile) {
   const names = item.stats.map(statLabel).join(", ");
-  if (profile) return `Priority stats: ${names}`;
-  if (item.drawCount === item.stats.length) return `Guaranteed gold: ${names}`;
-  return `Rolls ${item.drawCount} of ${item.stats.length}: ${names}`;
+  if (profile) return t("MED_PRIORITY_STATS", { names });
+  if (item.drawCount === item.stats.length) return t("MED_GOLD_STATS", { names });
+  return t("MED_ROLLED_STATS", { count: item.drawCount, total: item.stats.length, names });
 }
-
-const meditationUnavailable = {
-  locked: "Unlock Pre-Battle Meditation in the shop to compare sketches.",
-  board_missing: "Load a save with an active board.",
-  steam_demo: "Meditation forecasts require the full Steam edition.",
-  permanent: "Permanent meditation is already active in this universe.",
-  in_progress: "Finish the open meditation in the game and reload the save.",
-  incomplete: "The save is missing meditation or combat data.",
-  no_candidates: "No visible sketch on this board is eligible for a new meditation.",
-};
-
-const pivotUnavailable = {
-  locked: "Creative Pivot is still locked in this run.",
-  no_uses: "All Creative Pivot uses for this run are already spent.",
-  board_missing: "Load a save with an active board.",
-  steam_demo: "Creative Pivot guidance requires the full Steam edition.",
-  incomplete: "This save does not report Creative Pivot unlock state.",
-  no_candidates: "No visible 0-victory, non-guaranteed sketch on this board is eligible to pivot.",
-};
 
 export function initBoardTools({ api, requestSettings }) {
   const panel = document.querySelector("#boardToolsPanel");
@@ -104,36 +87,39 @@ export function initBoardTools({ api, requestSettings }) {
   function renderMeditation(plan, { deep = false, targetOnBoard = true, goal = "target" } = {}) {
     medBody.replaceChildren();
     if (!plan) {
-      medHeadline.textContent = "Meditation unavailable";
+      medHeadline.textContent = t("MED_UNAVAILABLE");
       medHeadline.dataset.tone = "";
       deepButton.hidden = true;
       return;
     }
 
-    const targetName = plan.targetName ?? currentAnalysis?.target?.name ?? "selected target";
+    const targetName = sketchName({ id: plan.targetId, name: plan.targetName })
+      ?? sketchName(currentAnalysis?.target) ?? t("TARGET");
     const first = plan.candidates?.[0];
     deepButton.hidden = !(plan.status === "ranked" && first && !deep);
     deepButton.disabled = false;
 
     if (plan.status === "profile") {
       medHeadline.dataset.tone = first ? "go" : "";
-      medHeadline.textContent = first ? `Meditate on ${first.name}` : "No priority meditation match";
+      medHeadline.textContent = first ? t("ACTION_MEDITATE", { name: sketchName(first) }) : t("MED_NO_PRIORITY_MATCH");
       if (first) {
-        medBody.append(element("p", `Ranked by stat priorities for ${targetName}.`));
+        medBody.append(element("p", t("MED_RANKED_BY_TARGET", { target: targetName })));
         medBody.append(element("p", meditationStatsSummary(first, true)));
         appendMeditationCandidates(medBody, plan.candidates, true);
       } else {
-        medBody.append(element("p", "No available sketch on this board matches this target’s stat priorities."));
+        medBody.append(element("p", t("MED_NO_TARGET_PRIORITY")));
       }
       return;
     }
 
     if (plan.status !== "ranked" || !first) {
       medHeadline.dataset.tone = "";
-      medHeadline.textContent = plan.reason === "permanent" ? "Permanent meditation active" : "No meditation action";
-      medBody.append(element("p", meditationUnavailable[plan.reason] ?? "No eligible meditation is available on this board."));
+      medHeadline.textContent = t(plan.reason === "permanent" ? "MED_PERMANENT" : "MED_NO_ACTION");
+      medBody.append(element("p", labelForCode("MED_REASON_", plan.reason, t("MED_NO_ELIGIBLE"))));
       if (plan.activeBuffs?.length) {
-        medBody.append(element("p", `Active now: ${formatActiveBuffs(plan.activeBuffs)}${plan.activeSketch ? ` (${plan.activeSketch.name})` : ""}.${formatZeroBuffNote(plan.activeZeroStats)}`));
+        const source = plan.activeSketch ? ` (${sketchName(plan.activeSketch)})` : "";
+        medBody.append(element("p", t("MED_ACTIVE_BUFFS", { buffs: formatActiveBuffs(plan.activeBuffs), source })
+          + formatZeroBuffNote(plan.activeZeroStats)));
       }
       return;
     }
@@ -144,55 +130,62 @@ export function initBoardTools({ api, requestSettings }) {
 
     if (first.clearGain) {
       medHeadline.dataset.tone = "go";
-      medHeadline.textContent = `Meditate on ${first.name}`;
+      medHeadline.textContent = t("ACTION_MEDITATE", { name: sketchName(first) });
     } else if (improves) {
       medHeadline.dataset.tone = "neutral";
-      medHeadline.textContent = `${first.name} leads (uncertain gain)`;
+      medHeadline.textContent = t("MED_UNCERTAIN_GAIN", { name: sketchName(first) });
     } else {
       medHeadline.dataset.tone = "neutral";
-      medHeadline.textContent = "Keep current setup";
+      medHeadline.textContent = t("MED_KEEP_SETUP");
     }
 
-    const deltaText = deltaPp > 0.05 ? ` (+${deltaPp.toFixed(1)} pp)` : "";
+    const deltaText = deltaPp > 0.05 ? ` (+${t("MED_PP_DELTA", { delta: deltaPp.toFixed(1) })})` : "";
     if (improves) {
-      medBody.append(element("p", `For ${targetName}: ${percent(plan.baselineWinRate)} now → ${percent(first.winRate)} with ${first.name}${deltaText}.`));
+      medBody.append(element("p", t("MED_FORECAST_CHANGE", {
+        target: targetName, baseline: percent(plan.baselineWinRate), chance: percent(first.winRate), name: sketchName(first), delta: deltaText,
+      })));
     } else {
-      medBody.append(element("p", `Current setup is ${percent(plan.baselineWinRate)} against ${targetName} — no eligible sketch improved the sampled win chance.`));
+      medBody.append(element("p", t("MED_NO_IMPROVEMENT", { chance: percent(plan.baselineWinRate), target: targetName })));
     }
 
     if (goal === "target" && !targetOnBoard) {
-      medBody.append(element("p", `${targetName} is not on this board yet — meditate once it appears or before a helper fight.`));
+      medBody.append(element("p", t("MED_TARGET_NOT_HERE", { target: targetName })));
     }
 
     if (plan.activeBuffs?.length) {
-      const fromText = plan.activeSketch ? ` from ${plan.activeSketch.name}` : "";
-      medBody.append(element("p", `Active now: ${formatActiveBuffs(plan.activeBuffs)}${fromText}.${formatZeroBuffNote(plan.activeZeroStats)} Meditating replaces current buffs.`));
+      const source = plan.activeSketch ? t("MED_BUFF_SOURCE", { name: sketchName(plan.activeSketch) }) : "";
+      medBody.append(element("p", t("MED_ACTIVE_BUFFS", { buffs: formatActiveBuffs(plan.activeBuffs), source })
+        + formatZeroBuffNote(plan.activeZeroStats) + " " + t("MED_ACTIVE_REPLACED")));
     }
 
     if (improves) {
       const names = first.stats.map(statLabel).join(", ");
       if (first.drawCount === first.stats.length) {
-        medBody.append(element("p", `Hit gold on ${first.name} for guaranteed +${bonus} to ${names}.`));
+        medBody.append(element("p", t("MED_GOLD_GUARANTEE", { name: sketchName(first), bonus, stats: names })));
       } else {
-        const rollGuide = first.bestRolls?.length ? ` Best rolls to keep: ${formatRollList(first.bestRolls)}.` : "";
-        medBody.append(element("p", `Hit gold on ${first.name} (rolls ${first.drawCount} of ${first.stats.length}: ${names}).${rollGuide}`));
+        const rollGuide = first.bestRolls?.length ? " " + t("MED_BEST_ROLLS", { rolls: formatRollList(first.bestRolls) }) : "";
+        medBody.append(element("p", t("MED_GOLD_ROLL", {
+          name: sketchName(first), count: first.drawCount, total: first.stats.length, stats: names,
+        }) + rollGuide));
       }
       if (first.zeroStats?.length) {
-        medBody.append(element("p", `Zero in your build right now: ${first.zeroStats.map(statLabel).join(", ")} (no effect if rolled).`));
+        medBody.append(element("p", t("MED_ZERO_STATS", { stats: first.zeroStats.map(statLabel).join(", ") })));
       }
     }
 
     if (plan.cooldownSeconds > 0) {
-      medBody.append(element("p", `Cooldown at save time: ${plan.cooldownSeconds} s remaining.`));
+      medBody.append(element("p", t("MED_COOLDOWN", { count: plan.cooldownSeconds })));
     }
 
     appendMeditationCandidates(medBody, plan.candidates, false);
     const configuredLimit = requestSettings?.()?.maxSeconds;
     const extendedLimit = plan.horizonExtended || (Number.isFinite(configuredLimit) && plan.maxSeconds > configuredLimit);
     const limitNote = extendedLimit
-      ? ` · ${Number.isInteger(plan.maxSeconds / 60) ? plan.maxSeconds / 60 : (plan.maxSeconds / 60).toFixed(1)} min limit`
+      ? " · " + t("MED_MINUTE_LIMIT", { minutes: Number((plan.maxSeconds / 60).toFixed(1)) })
       : "";
-    medBody.append(element("small", `${deep ? "Deep check" : "Auto preview"} · ${plan.trials.toLocaleString("en-US")} fights/option · gold hits give +${bonus}${limitNote}.`));
+    medBody.append(element("small", t("MED_PREVIEW_SUMMARY", {
+      label: t(deep ? "MED_DEEP_RESULT" : "MED_AUTO_PREVIEW"), count: plan.trials.toLocaleString(language), bonus, limit: limitNote,
+    })));
   }
 
   function appendMeditationCandidates(container, candidates, profile) {
@@ -200,13 +193,14 @@ export function initBoardTools({ api, requestSettings }) {
     const details = document.createElement("details");
     const list = document.createElement("ol");
     for (const item of candidates.slice(0, 8)) {
-      const row = element("li", profile ? item.name : `${item.name} · ${percent(item.winRate)} win chance`);
+      const name = sketchName(item);
+      const row = element("li", profile ? name : t("NAMED_WIN_CHANCE", { name, chance: percent(item.winRate) }));
       let detail = meditationStatsSummary(item, profile);
-      if (!profile && item.bestRolls?.length) detail += ` · Best: ${formatRollList(item.bestRolls)}`;
+      if (!profile && item.bestRolls?.length) detail += " · " + t("MED_BEST_SHORT", { rolls: formatRollList(item.bestRolls) });
       row.append(element("small", detail));
       list.append(row);
     }
-    details.append(element("summary", `Compare ${candidates.length} sketches`), list);
+    details.append(element("summary", t("MED_COMPARE_SKETCHES", { count: candidates.length })), list);
     container.append(details);
   }
 
@@ -249,19 +243,19 @@ export function initBoardTools({ api, requestSettings }) {
     pivotBody.replaceChildren();
     if (!plan) {
       pivotUses.textContent = "";
-      pivotHeadline.textContent = "Creative Pivot unavailable";
+      pivotHeadline.textContent = t("PIVOT_UNAVAILABLE");
       pivotHeadline.dataset.tone = "";
       return;
     }
 
     pivotUses.textContent = Number.isFinite(plan.maxUses) && plan.reason !== "locked"
-      ? `${plan.usesRemaining}/${plan.maxUses} left`
+      ? t("PIVOT_USES_LEFT", { remaining: plan.usesRemaining, max: plan.maxUses })
       : "";
 
     if (plan.status !== "ranked" || !plan.best) {
       pivotHeadline.dataset.tone = "";
-      pivotHeadline.textContent = plan.reason === "no_uses" ? "No pivots left" : "No Creative Pivot action";
-      pivotBody.append(element("p", pivotUnavailable[plan.reason] ?? "No eligible Creative Pivot target is available on this board."));
+      pivotHeadline.textContent = t(plan.reason === "no_uses" ? "PIVOT_NO_USES_LEFT" : "PIVOT_NO_ACTION");
+      pivotBody.append(element("p", labelForCode("PIVOT_REASON_", plan.reason, t("PIVOT_NO_ELIGIBLE"))));
       return;
     }
 
@@ -274,8 +268,8 @@ export function initBoardTools({ api, requestSettings }) {
       const { qComparison, nextRoll } = best;
       const shouldPivot = plan.action === "pivot";
       pivotHeadline.dataset.tone = shouldPivot ? "go" : "neutral";
-      pivotHeadline.textContent = shouldPivot ? `Pivot ${best.name} → ${nextRoll.name}`
-        : qComparison ? "Save Creative Pivot" : "Creative Pivot Q forecast unavailable";
+      pivotHeadline.textContent = shouldPivot ? t("PIVOT_ACTION_INTO", { name: sketchName(best), replacement: sketchName(nextRoll) })
+        : t(qComparison ? "PIVOT_KEEP" : "PIVOT_Q_UNAVAILABLE");
       if (qComparison) {
         pivotBody.append(element("p", `Expected Q in ${duration(qComparison.horizonSeconds)}. ${pivotQSummary(qComparison)}`));
         if (!shouldPivot && qComparison.improves) {
@@ -291,11 +285,11 @@ export function initBoardTools({ api, requestSettings }) {
     } else if (plan.action === "pivot") {
       pivotHeadline.dataset.tone = "go";
       if (plan.decisionReason === "target_fish") {
-        pivotHeadline.textContent = `Pivot ${best.name} for ${plan.targetName}`;
+        pivotHeadline.textContent = t("PIVOT_ACTION_FOR", { name: sketchName(best), target: sketchName({ id: plan.targetId, name: plan.targetName }) });
       } else if (plan.decisionReason === "rarity_upgrade") {
-        pivotHeadline.textContent = `Pivot ${best.name} → ${dstRarity}`;
+        pivotHeadline.textContent = t("PIVOT_ACTION_INTO", { name: sketchName(best), replacement: dstRarity });
       } else {
-        pivotHeadline.textContent = `Pivot ${best.name}`;
+        pivotHeadline.textContent = t("PIVOT_ACTION", { name: sketchName(best) });
       }
 
       if (best.rollSource === "preselected") {
@@ -337,7 +331,7 @@ export function initBoardTools({ api, requestSettings }) {
       }
     } else {
       pivotHeadline.dataset.tone = "neutral";
-      pivotHeadline.textContent = "Save Creative Pivot";
+      pivotHeadline.textContent = t("PIVOT_KEEP");
       if (plan.decisionReason === "target_ready") {
         pivotBody.append(element("p", `${plan.targetName} is already favorable on this board. Save Creative Pivot for a tougher roll.`));
       } else {
@@ -374,7 +368,7 @@ export function initBoardTools({ api, requestSettings }) {
         if (notes.length) row.append(element("small", notes.join(" · ")));
         list.append(row);
       }
-      details.append(element("summary", `Compare ${plan.candidates.length} pivot targets`), list);
+      details.append(element("summary", t("PIVOT_COMPARE", { count: plan.candidates.length })), list);
       pivotBody.append(details);
     }
   }
@@ -389,7 +383,10 @@ export function initBoardTools({ api, requestSettings }) {
       return;
     }
     panel.hidden = false;
-    const goalLabels = { target: `Goal: ${analysis.target?.name ?? "target"}`, board: "Goal: board farm", pending_q: "Goal: most Q" };
+    const goalLabels = {
+      target: t("BOARD_GOAL_TARGET", { name: sketchName(analysis.target) ?? t("TARGET") }),
+      board: t("BOARD_GOAL_FARM"), pending_q: t("BOARD_GOAL_Q"),
+    };
     context.textContent = goalLabels[analysis.nextMoveGoal] ?? "";
     renderMeditation(tools.meditation, {
       deep: false,
@@ -406,7 +403,9 @@ export function initBoardTools({ api, requestSettings }) {
     deepController = new AbortController();
     const { signal } = deepController;
     deepButton.disabled = true;
-    medHeadline.textContent = `Running deeper check for ${plan.targetName ?? currentAnalysis.target.name}…`;
+    medHeadline.textContent = t("MED_DEEP_RUNNING", {
+      name: sketchName({ id: plan.targetId, name: plan.targetName }) ?? sketchName(currentAnalysis.target),
+    });
     medHeadline.dataset.tone = "neutral";
     try {
       const settings = requestSettings();

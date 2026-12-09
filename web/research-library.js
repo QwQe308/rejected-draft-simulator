@@ -1,8 +1,10 @@
+import { language, sketchName, t } from "./i18n.js";
+
 const el = id => document.getElementById(id);
 function text(tag, value) { const node = document.createElement(tag); node.textContent = value; return node; }
 const show = value => { el("message").textContent = value; };
 const format = value => value == null ? "—" : typeof value === "object" ? JSON.stringify(value) : String(value);
-const snapshotDate = snapshot => new Date(snapshot.chronologicalAt).toLocaleString();
+const snapshotDate = snapshot => new Date(snapshot.chronologicalAt).toLocaleString(language);
 function showSnapshotDates() {
   for (const id of ["left", "right"]) {
     const snapshot = snapshots.find(item => item.id === el(id).value);
@@ -104,7 +106,7 @@ async function progressTrend() {
     select.replaceChildren(...data.metrics.map(metric => new Option(metric, metric)));
     if (data.metrics.includes(data.metric)) select.value = data.metric;
     table(el("trend"), ["Save time or import time", "Snapshot", data.metric],
-      data.entries.map(point => [snapshotDate(point), point.name, point.value]), "No values recorded for this metric.");
+      data.entries.map(point => [snapshotDate(point), point.name, point.value]), t("NO_VALUES_FOR_METRIC"));
     pageControls("trendPage", data, page => { trendPage = page; void progressTrend(); });
   } catch (error) {
     if (current === trendRequest) el("trend").replaceChildren(text("p", error.message));
@@ -266,9 +268,10 @@ function filterTargets() {
   const choice = el("targetChoice");
   const previous = choice.value;
   const query = el("opponent").value.trim().toLowerCase();
-  const matches = targetOptions.filter(target => [target.id, target.name].some(value => value.toLowerCase().includes(query)));
-  const exact = matches.filter(target => [target.id, target.name].some(value => value.toLowerCase() === query));
-  choice.replaceChildren(new Option("Compare saved fields only", ""), ...matches.map(target => new Option(target.name, target.id)));
+  const searchTerms = target => [target.id, target.name, sketchName(target)].map(value => value.toLowerCase());
+  const matches = targetOptions.filter(target => searchTerms(target).some(value => value.includes(query)));
+  const exact = matches.filter(target => searchTerms(target).includes(query));
+  choice.replaceChildren(new Option(t("COMPARE_SAVED_FIELDS"), ""), ...matches.map(target => new Option(sketchName(target), target.id)));
   if (matches.some(target => target.id === previous)) choice.value = previous;
   else if (exact.length === 1) choice.value = exact[0].id;
   el("targetStatus").textContent = query && !matches.length ? "No targets match this search." : "";
@@ -363,7 +366,7 @@ handle(el("decisionForm"), async () => {
     decisionSnapshot = { ...snapshot, ...annotation };
     downloadReady = true;
     updateDownload();
-    status.textContent = "Decision notes saved.";
+    status.textContent = t("NOTES_SAVED");
     await refresh();
   } catch (error) {
     if (snapshot.id !== decisionSnapshot.id) return;
@@ -408,7 +411,7 @@ handle(el("compareForm"), async () => {
   const right = snapshots.find(s => s.id === el("right").value);
   const targetId = el("targetChoice").value;
   if (!targetId && el("opponent").value.trim() && !el("opponent").disabled) {
-    comparisonStatus("Choose a target from the results or clear the search to compare saved fields only.", true);
+    comparisonStatus(t("PICK_TARGET_OR_CLEAR"), true);
     return;
   }
   const controller = new AbortController();

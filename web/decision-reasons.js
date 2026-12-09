@@ -1,103 +1,12 @@
-const descriptions = {
-  low_trials: "Few fights were simulated.",
-  medium_trials: "The estimate uses a limited sample.",
-  wide_ci: "The win-rate interval is wide.",
-  medium_ci: "The win-rate interval still spans several percentage points.",
-  uncertain_mechanics: "Some encounter mechanics have significant modeling uncertainty.",
-  target_specific_mechanics: "The forecast depends on target-specific mechanics.",
-  suspicious_extreme_rate: "Model checks flagged the extreme win rate.",
-  model_build_mismatch: "The save and modeled game build differ.",
-  model_build_unverified: "This game build has not been verified.",
-  model_build_unknown: "The game build could not be identified.",
-  all_visible_sketches_have_low_odds: "Every visible opponent has a low estimated win chance.",
-  no_remaining_visible_sketches: "There are no visible opponents left to fight.",
-  requested_target_not_in_visible_run: "Your selected target is absent from the visible board.",
-  target_present_and_favorable: "Your target is on the board and the forecast favors a win.",
-  target_is_visible_and_favorable: "Your target is on the board and the forecast favors a win.",
-  farm_confirmation_trials_insufficient: "Increase the trial count to confirm that the farm reaches your win goal.",
-  retired_sketch: "The sketch is retired in this universe.",
-  max_victories: "The sketch has reached its victory limit.",
-  verify_win_rate: "Measure the win chance before spending the booster.",
-  target_unavailable: "Your target is unavailable on this board.",
-  target_win_rate_reached: "The target fight meets your win goal.",
-  win_interval_crosses_fight_threshold: "More trials are needed to tell whether this fight meets the win goal.",
-  best_visible_sketch_has_good_odds: "Another visible opponent offers a favorable fight.",
-  best_board_reward_rate: "Best estimated reward per second among opponents with similar win odds.",
-  target_gain_per_minute: "Largest estimated gain in target win chance per minute among the tested farm batches.",
-  recheck_target_farm: "Reload your save after the batch to update the target forecast.",
-  buy_after_target_farm: "Buy the projected upgrades shown below, then reload your save.",
-  buy_for_target: "An affordable shop upgrade improves the target forecast.",
-  no_measured_target_farm: "No tested farm batch improved the selected target forecast.",
-  victory_limit: "This should reach the reward limit.",
-  diminishing_rewards: "The next fight is projected to give at most half the starting reward per second.",
-  better_alternative: "Another opponent is projected to give more reward per second after that.",
-  board_changed: "Check the new board after this batch.",
-  board_progress: "Recheck the board after this win. Further farming has no projected net gain.",
-  unknown_rewards: "Recheck after this win because the next payout is uncertain.",
-  risky_fight: "Recheck after a win because this fight has a high risk of defeat.",
-  recheck: "Reload your save to estimate the next batch.",
-  best_visible_sketch_is_possible_but_risky: "The best available fight still carries a high risk of defeat.",
-  visible_rewards_project_target_ready: "These rewards are projected to bring the target fight within reach.",
-  visible_rewards_need_target_verification: "Some reward routes still need to be tested against your target.",
-  no_projected_step_reaches_target: "The tested rewards improve your odds, but fall short of the win goal.",
-  no_visible_progress_path: "The tested fights on this board offer no route to your win goal.",
-  softcap_time_missing: "Enter the time to the softcap to compare waiting with another run.",
-  softcap_time_elapsed: "The run has reached its softcap.",
-  softcap_is_close: "The softcap is within your chosen waiting time.",
-  current_run_ev_beats_waiting: "Fighting on this board offers more expected value than waiting.",
-  softcap_is_far_and_current_run_ev_is_low: "The softcap is still far away and this board offers little expected value.",
-  wanted_masterpiece_visible_and_favorable: "A Masterpiece you want is on the board and meets your win goal.",
-  wanted_masterpiece_visible_but_low_odds: "A Masterpiece you want is on the board, but its win chance is low.",
-  strong_opus_farm_value: "An Opus on this board offers worthwhile farm rewards.",
-  no_wanted_masterpiece_or_strong_farm_value: "This board offers neither a wanted Masterpiece nor a strong farm.",
-  active_or_available_opus_rewards_are_worth_farming: "A visible Opus offers worthwhile rewards.",
-  no_high_odds_or_high_value_visible_sketch: "The visible fights offer low odds or little reward.",
-  opus_farm_fight_time_censored: "Some Opus fights reached the time limit, so their farming rate is uncertain.",
-  opus_farm_return_uncertain: "More trials are needed to estimate the return from farming this Opus.",
-};
-
-// Planner verdicts answer a narrower question than the board-wide next move, so each code reads as a plain state.
-const decisions = {
-  ready_to_attempt: "Ready to fight",
-  farm_more: "Not ready yet",
-  increase_trials: "Run more trials",
-  target_unavailable: "Target not on this board",
-  target_complete: "Victory limit reached",
-  quintessence_unknown: "Q goal needed",
-  currency_unknown: "Currency goal needed",
-  quintessence_income_unknown: "Q income unknown",
-  quintessence_pending_payout: "Waiting for payout",
-  pending_payout_varies: "Payout varies",
-  first_clear_history_unknown: "Clear history unknown",
-  target_progress_unknown: "Progress unknown",
-  target_win_rate_unknown: "Win chance unknown",
-  unknown: "Not enough data",
-  wait_softcap: "Wait for the softcap",
-  softcap_reached: "Softcap reached",
-  finish_current_run: "Finish this run",
-  redraw: "Redraw",
-  redraw_to_claim: "Redraw to claim",
-  farm_until_step: "Farm in order",
-  farm_until_goal: "Farm until the goal",
-  farm_until_pending_goal: "Farm until the pending goal",
-  farm_best_active_rewards: "Farm the best rewards",
-  keep_target: "Keep this board",
-  keep_scout: "Keep scouting",
-  keep_farm: "Keep farming",
-  fight_target: "Fight the target",
-  finish_best: "Finish the best fight",
-  finish_opus_farm: "Finish the Opus farm",
-  goal_reached: "Goal reached",
-};
+import { labelForCode } from "./i18n.js";
 
 export function describeDecision(code) {
   if (code == null || code === "") return "--";
-  if (Object.hasOwn(decisions, code)) return decisions[code];
   const text = String(code).replaceAll("_", " ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  return labelForCode("DECISION_", code, text.charAt(0).toUpperCase() + text.slice(1));
 }
 
 export function describeDecisionReason(reason) {
   if (!reason) return "";
-  return Object.hasOwn(descriptions, reason) ? descriptions[reason] : String(reason).replaceAll("_", " ");
+  return labelForCode("REASON_", reason, String(reason).replaceAll("_", " "));
 }

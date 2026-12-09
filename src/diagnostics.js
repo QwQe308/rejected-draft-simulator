@@ -48,9 +48,10 @@ function describeModelBuild(metadata, warnings) {
   if (metadata?.platform === "web") return { status: "legacy", label: "Archived web edition" };
   if (metadata?.platform !== "steam" || !metadata.buildId) return { status: "unknown", label: "Build unknown" };
   if (VERIFIED_STEAM_BUILDS.has(metadata.buildId)) {
-    return { status: "verified", label: `Encounter parameters checked for Steam build ${metadata.buildId}` };
+    return { status: "verified", build: metadata.buildId, label: `Encounter parameters checked for Steam build ${metadata.buildId}` };
   }
-  return { status: "unverified", label: `Steam build ${metadata.buildId} is unverified (reference ${VERIFIED_STEAM_BUILD})` };
+  return { status: "unverified", build: metadata.buildId, reference: VERIFIED_STEAM_BUILD,
+    label: `Steam build ${metadata.buildId} is unverified (reference ${VERIFIED_STEAM_BUILD})` };
 }
 
 export function detectExtremeStats({ target = {}, assumptions = {} } = {}) {
@@ -218,6 +219,7 @@ function explainResult({ simulation = {}, report = {}, player = {}, target = {} 
   for (const threshold of thresholds) {
     items.push({
       code: `threshold_${threshold.stat}`,
+      threshold,
       title: `${threshold.stat} is below practical target`,
       detail: `Current ${formatNumber(threshold.current)} vs target ${formatNumber(threshold.target)}. ${threshold.reason ?? ""}`.trim(),
       severity: severityFromThreshold(threshold),
@@ -226,6 +228,7 @@ function explainResult({ simulation = {}, report = {}, player = {}, target = {} 
   if (items.length === 0) {
     items.push({
       code: "no_dominant_cause",
+      winRate: Number(simulation.winRate ?? 0),
       title: "No dominant cause detected",
       detail: `Win rate ${(Number(simulation.winRate ?? 0) * 100).toFixed(1)}%; inspect trace for turn-level details.`,
       severity: 0.2,
@@ -256,6 +259,7 @@ function createSanityChecks({ simulation = {}, report = {}, warnings = [], extre
     checks.push({
       code: "zero_win_rate",
       status: hardWall ? "hard_wall" : "suspicious",
+      ...(hardWall && { dominant: topFailure }),
       title: hardWall ? "0% looks like a real wall" : "0% may be suspicious",
       detail: hardWall
         ? `Dominant failure: ${topFailure.code} (${formatPercent(topFailure.rate)}).`
@@ -268,6 +272,7 @@ function createSanityChecks({ simulation = {}, report = {}, warnings = [], extre
     checks.push({
       code: "full_win_rate",
       status: reliable ? "dominant" : "suspicious",
+      ...(reliable && { dominant: topVictory }),
       title: reliable ? "100% looks reliable" : "100% may be suspicious",
       detail: reliable
         ? `Dominant victory: ${topVictory?.code ?? "unknown"} (${formatPercent(topVictory?.rate ?? 1)}).`
@@ -295,6 +300,7 @@ function createMechanicWarnings({ target = {}, extremes = [], dataMetadata = nul
   if ((target.immunities ?? []).length > 0) {
     warnings.push({
       code: "special_immunities",
+      immunities: target.immunities,
       severity: "medium",
       title: "Target has immunities",
       detail: `Immunities: ${target.immunities.join(", ")}. Verify that the model maps them like the game patch.`,
@@ -303,6 +309,7 @@ function createMechanicWarnings({ target = {}, extremes = [], dataMetadata = nul
   if (target.vulnerability) {
     warnings.push({
       code: "vulnerability_model",
+      vulnerability: target.vulnerability,
       severity: "medium",
       title: "Target has vulnerability scaling",
       detail: `Vulnerability ${target.vulnerability[0]} x${target.vulnerability[1]} can depend on the source sketch/mechanic.`,
@@ -407,6 +414,7 @@ function explainCause(item, type) {
   };
   return {
     code: item.code,
+    causeType: type, rate: item.rate, count: item.count ?? 0,
     title: `${type === "failure" ? "Failure" : "Victory"}: ${item.code}`,
     detail: `${dictionary[item.code] ?? "This cause dominates the simulation."} Share ${formatPercent(item.rate)} (${item.count ?? 0} samples).`,
     severity: Number(item.rate ?? 0),
