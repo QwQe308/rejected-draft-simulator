@@ -1976,6 +1976,28 @@ async function checkChineseDashboard(browser, url) {
       assert.match(copy, expected, id);
       assert.doesNotMatch(copy, previous, id);
     }
+
+    const qSave = { ...save, state: { ...save.state, redrawCount: 0, pendingQuintessence: "10",
+      totalEarnedCurrencies: { Graphite: 1500 }, concepts: {}, conceptMilestones: {}, availableSketches: ["stick man"],
+      playerStats: { maxHp: 1, attack: 1, attackSpeed: 500 },
+    } };
+    await openDetails(page, "#otherSave");
+    await page.locator("#saveInput").fill(JSON.stringify(qSave));
+    const imported = page.waitForResponse(request => request.url().endsWith("/api/analyze"));
+    await page.locator("#runAnalyzeButton").click();
+    await completedAnalysis(imported);
+    await page.locator("#nextMoveGoal").waitFor({ state: "visible" });
+    const compared = page.waitForResponse(request => request.url().endsWith("/api/analyze"));
+    await page.locator("#nextMoveGoal").selectOption("pending_q");
+    await completedAnalysis(compared);
+    const action = page.locator("#nextActionBody");
+    await action.getByRole("heading", { name: "持续合成至重绘" }).waitFor();
+    await action.getByText("比较重绘时待领取的精粹", { exact: true }).click();
+    const table = action.getByRole("table", { name: "各路线预计待领取精粹" });
+    assert.match(await table.innerText(), /只合成/);
+    const explanation = await action.innerText();
+    assert.match(explanation, /待领取精粹/);
+    assert.doesNotMatch(explanation, /Synthesize until redraw|pending Q|Synthesis alone|Rare wins|Graphite/);
   } finally { await page.close(); }
 }
 

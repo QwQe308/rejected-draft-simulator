@@ -1,13 +1,4 @@
-import { currencyName, t } from "./i18n.js";
-
-const decisions = {
-  no_framed: "No eligible Framed sketches on this board.",
-  incomplete: "The projection could not cover the full comparison.",
-  outside_window: "Neither route reaches the next softcap in this window.",
-  farm_framed: "Farming Framed reaches the next softcap sooner.",
-  start_now: "Starting Q farming now reaches the next softcap sooner.",
-  same_time: "Both routes reach the next softcap at about the same time.",
-};
+import { currencyName, labelForCode, language, sketchName, t } from "./i18n.js";
 
 export function duration(seconds) {
   if (seconds > 0 && seconds < 0.1) return t("UNIT_SECONDS", { amount: Number(seconds.toPrecision(2)) });
@@ -66,62 +57,64 @@ function amount(value, digits = 4) {
 }
 
 export function boardQReason(reason) {
-  const messages = {
-    steam_only: "Load a full Steam save to forecast pending Q.",
-    invalid_window: "Enter a positive number of minutes until redraw.",
-    missing_synthesis_state: "This save lacks the Concept Synthesis data required for a forecast.",
-    missing_board: "The save does not list the opponents on this board.",
-    missing_player_stats: "The save lacks the player stats required to estimate fights.",
-    missing_sketch_data: "Missing opponent data",
-    no_sampled_win: "No sampled win",
-    outside_window: "No further win before redraw",
-    fight_budget: "Fight projection limit reached",
-    trial_budget: "Combat sample limit reached",
-    reward_range: "Battle rewards exceed the supported numeric range",
-  };
-  return messages[reason] ?? String(reason ?? "Estimate unavailable").replaceAll("_", " ");
+  return labelForCode("Q_REASON_", reason, language === "en"
+    ? String(reason ?? "Estimate unavailable").replaceAll("_", " ")
+    : t("Q_UNAVAILABLE"));
 }
 
 export function describeBoardQ(plan) {
-  if (plan.status !== "ok") return { type: "q_forecast_unavailable", title: "Q forecast unavailable",
+  if (plan.status !== "ok") return { type: "q_forecast_unavailable", title: t("Q_FORECAST_UNAVAILABLE"),
     detail: boardQReason(plan.reason ?? plan.status) };
   if (plan.goalDecisionAvailable === false) return {
-    type: "q_forecast_unavailable", title: "Q goal comparison incomplete",
-    detail: "Some routes could not be estimated for the selected goal. Compare the available chances below.",
+    type: "q_forecast_unavailable", title: t("Q_GOAL_SEARCH_INCOMPLETE"),
+    detail: t("Q_ESTIMATES_INCOMPLETE"),
   };
   const best = bestBoardQRow(plan);
   const digits = boardQDigits(plan);
-  const detail = `${amount(best ? best.pendingQ : plan.baseline, digits)} pending Q${best?.sampledPaths ? " on average" : ""} at redraw in ${duration(plan.horizonSeconds)}.`;
-  const farm = best?.switchAfter ? `${describeBoardQSwitch(best)}. The route projects ${boardWins(best)} before synthesis alone.`
-    : best && `The farm projects ${boardWins(best)} before switching to synthesis alone.`;
+  const detail = t(best?.sampledPaths ? "Q_MEAN_PENDING_AT_REDRAW" : "Q_PENDING_AT_REDRAW", {
+    amount: amount(best ? best.pendingQ : plan.baseline, digits), time: duration(plan.horizonSeconds),
+  });
+  const farm = best ? t(best.switchAfter ? "Q_ROUTE_BEFORE_SYNTHESIS" : "Q_FARM_BEFORE_SYNTHESIS", { wins: boardWins(best) }) : "";
+  const switchNote = best?.switchAfter ? describeBoardQSwitch(best) + (language === "en" ? "." : "。") : "";
   const goalChance = best?.goalChance ?? plan.baselineGoalChance;
   const comparison = plan.goalAmount != null
-    ? `Estimated ${Number((100 * goalChance).toFixed(1))}% chance to reach ${plan.goalAmount} pending Q. Equal chances favor higher average Q.${best ? " " + farm : ""}`
-    : best ? `Synthesis alone gives ${amount(plan.baseline, digits)}. ${farm}`
-    : "No evaluated farm gives more pending Q than synthesis alone.";
+    ? t("Q_GOAL_CHANCE", { chance: Number((100 * goalChance).toFixed(1)), amount: plan.goalAmount })
+    : best ? t("Q_BASELINE_YIELD", { amount: amount(plan.baseline, digits) }) : t("Q_NO_FARM_GAIN");
   const sample = plan.combatSample;
-  const evidence = sample
-    ? ` ${describeCombatSample(sample)} ${best
-      ? "Rare wins make the projected advantage uncertain." : "Rare wins could change which option leads."}`
-    : "";
-  const milestones = describeForecastNotes(best ?? plan.baselineNotes);
-  return { type: best ? "farm_for_q" : "synthesis_only", title: best ? `Farm ${best.name}` : "Synthesize until redraw",
-    detail: `${detail} ${comparison}${evidence}${plan.complete ? "" : " Some routes could not be fully evaluated."}${milestones ? " " + milestones : ""}` };
+  return {
+    type: best ? "farm_for_q" : "synthesis_only",
+    title: best ? t("ACTION_FARM", { name: boardQRouteName(best) }) : t("Q_SYNTHESIZE_UNTIL_REDRAW"),
+    detail: [
+      detail, comparison, switchNote, farm, sample && describeCombatSample(sample),
+      sample && t(best ? "Q_RARE_WIN_ADVANTAGE" : "Q_RARE_WIN_ORDER"),
+      !plan.complete && t("Q_ROUTES_INCOMPLETE"), describeForecastNotes(best ?? plan.baselineNotes),
+    ].filter(Boolean).join(" "),
+  };
 }
 
-function describeCombatSample({ name, wins, trials, interval }) {
+function describeCombatSample(sample) {
+  const { wins, trials, interval } = sample;
   const percent = rate => `${Number((rate * 100).toPrecision(2))}%`;
-  const range = interval ? ` · 95% CI ${percent(interval.lower)}–${percent(interval.upper)} per fight` : "";
-  return `Against ${name}, the simulation found ${wins} ${wins === 1 ? "win" : "wins"} in ${trials} fights${range}.`;
+  const range = interval ? " · " + t("Q_SAMPLE_RANGE", { low: percent(interval.lower), high: percent(interval.upper) }) : "";
+  return t("Q_SAMPLE_DETAIL", {
+    name: sketchName(sample), wins, trials, winLabel: t(wins === 1 ? "Q_SAMPLE_WIN" : "Q_SAMPLE_WINS"), range,
+  });
+}
+
+export function boardQRouteName(row) {
+  if (language === "en") return row.name;
+  return row.steps?.length ? row.steps.map(sketchName).join(" → ") : sketchName(row);
 }
 
 export function describeBoardQSwitch(row) {
-  return row.switchAfter === "first_win" ? `Switch after the first win against ${row.steps[0].name}`
-    : `Switch at ${row.steps[0].name}’s victory limit`;
+  return t(row.switchAfter === "first_win" ? "Q_SWITCH_FIRST_WIN" : "Q_SWITCH_VICTORY_LIMIT", { name: sketchName(row.steps[0]) });
 }
 
 export function boardWins(row) {
-  return `${amount(row.wins)} ${row.wins === 1 ? "win" : "wins"}${row.sampledPaths ? " on average" : ""}`;
+  const singular = row.wins === 1;
+  return t(row.sampledPaths ? "Q_WIN_COUNT_MEAN" : singular ? "Q_WIN_COUNT_ONE" : "Q_WIN_COUNT_MANY", {
+    count: amount(row.wins), winLabel: t(singular ? "Q_SAMPLE_WIN" : "Q_SAMPLE_WINS"),
+  });
 }
 
 function bestBoardQRow(plan) {
@@ -136,66 +129,72 @@ export function boardQDigits(plan) {
 }
 
 export function formatPendingQ(value, digits) {
-  return value == null ? "Unavailable" : amount(value, digits);
+  return value == null ? t("Q_UNAVAILABLE") : amount(value, digits);
 }
 
 function forecast(result, horizon, sampledPaths, combatSample) {
-  if (result.status === "unsupported") return "Projection unavailable.";
-  let eta = combatSample ? "No sampled path reached the softcap" : "Softcap outside the window";
+  if (result.status === "unsupported") return t("FRAMED_Q_PROJECTION_UNAVAILABLE");
+  let eta = t(combatSample ? "FRAMED_Q_NO_SOFTCAP_SAMPLE" : "FRAMED_Q_SOFTCAP_OUTSIDE");
   if (result.secondsToSoftcap != null) {
+    const time = duration(result.secondsToSoftcap);
     eta = result.softcapProbability != null
-      ? `Softcap reached in ${amount(100 * result.softcapProbability, 3)}% of paths · average ${duration(result.secondsToSoftcap)} when reached`
-      : `Softcap in ${duration(result.secondsToSoftcap)}${sampledPaths ? " on average" : ""}`;
+      ? t("FRAMED_Q_SOFTCAP_PROBABILITY", { chance: amount(100 * result.softcapProbability, 3), time })
+      : t(sampledPaths ? "FRAMED_Q_SOFTCAP_MEAN_TIME" : "FRAMED_Q_SOFTCAP_TIME", { time });
   }
-  return `${eta} · ${amount(result.projectedPendingQuintessence)} pending Q${sampledPaths ? " on average" : ""} after ${duration(horizon)}`;
+  return eta + " · " + t(sampledPaths ? "FRAMED_Q_MEAN_AMOUNT" : "FRAMED_Q_AMOUNT", {
+    amount: amount(result.projectedPendingQuintessence), time: duration(horizon),
+  });
 }
 
 export function describeFramedQ(plan) {
   if (plan.status !== "ok") {
-    const messages = { steam_only: "Load a full Steam save to compare these routes.", invalid_window: "Enter a positive farm window.",
-      missing_synthesis_state: "This save lacks the Concept Synthesis data required for a forecast.",
-      reward_range: "Battle rewards exceed the supported numeric range." };
-    return { verdict: messages[plan.reason] ?? messages[plan.status] ??
-      `Forecast unavailable for this save (${(plan.reason ?? "unknown").replaceAll("_", " ")}).`, rows: [], details: [] };
+    const messages = { steam_only: "FRAMED_Q_STEAM_ONLY", invalid_window: "FRAMED_Q_INVALID_WINDOW",
+      missing_synthesis_state: "Q_REASON_MISSING_SYNTHESIS_STATE", reward_range: "Q_REASON_REWARD_RANGE" };
+    const key = messages[plan.reason] ?? messages[plan.status];
+    return { verdict: key ? t(key) + (key === "Q_REASON_REWARD_RANGE" ? language === "en" ? "." : "。" : "")
+      : t("FRAMED_Q_UNAVAILABLE", { reason: boardQReason(plan.reason ?? "unknown") }), rows: [], details: [] };
   }
   const { direct, framed, route, preparationSeconds, horizonSeconds } = plan;
-  let verdict = decisions[plan.decision];
+  let verdict = labelForCode("FRAMED_Q_DECISION_", plan.decision, t("FRAMED_Q_PROJECTION_UNAVAILABLE"));
   if (framed.softcapProbability != null && ["farm_framed", "start_now"].includes(plan.decision)) {
-    verdict = plan.decision === "farm_framed" ? "Farming Framed gives a better chance of reaching the softcap in time."
-      : "Starting Q farming now gives a better chance of reaching the softcap in time.";
+    verdict = t(plan.decision === "farm_framed" ? "FRAMED_Q_FARM_PROBABILITY" : "FRAMED_Q_DIRECT_PROBABILITY");
   }
   const complete = route.filter(step => step.victories === step.goal).length;
   if (plan.combatSample) {
-    if (plan.decision === "outside_window") verdict = "No sampled route reached the next softcap in this window.";
-    verdict += " Rare fight wins make this estimate uncertain.";
+    if (plan.decision === "outside_window") verdict = t("FRAMED_Q_NO_NEXT_SOFTCAP");
+    verdict += " " + t("FRAMED_Q_RARE_WIN_NOTE");
   }
+  const allPaths = plan.sampledPaths ? t("FRAMED_Q_ALL_PATHS") : "";
+  const retryTime = t(plan.sampledPaths ? "FRAMED_Q_MEAN_RETRY_TIME" : "FRAMED_Q_RETRY_TIME", { time: duration(preparationSeconds) });
   const details = [
-    `${complete} of ${route.length} eligible Framed maxed${plan.sampledPaths ? " on every sampled path" : ""}. Estimated combat and retries: ${duration(preparationSeconds)}${plan.sampledPaths ? " on average" : ""}.`,
+    t("FRAMED_Q_MAXED", { count: complete, total: route.length }) + allPaths + (language === "en" ? ". " : "。") + retryTime,
     ...route.map(step => {
-      const reason = step.reason === "no_sampled_win" ? " · no sampled win" : step.reason === "removed" ? " · removed from the board" : "";
-      return `${step.name} · ${amount(step.victories)}/${step.goal} remaining victories credited${plan.sampledPaths ? " on average" : ""}${reason}`;
+      const reason = step.reason === "no_sampled_win" ? (language === "en" ? "no sampled win" : t("Q_REASON_NO_SAMPLED_WIN"))
+        : step.reason === "removed" ? t("FRAMED_Q_REMOVED") : "";
+      const credits = t(plan.sampledPaths ? "FRAMED_Q_MEAN_CREDITS" : "FRAMED_Q_CREDITS", { count: amount(step.victories), goal: step.goal });
+      return [sketchName(step), credits, reason].filter(Boolean).join(" · ");
     }),
   ];
   const currency = Object.entries(plan.resources).filter(([, gain]) => gain > 0);
   if (plan.combatSample) details.push(describeCombatSample(plan.combatSample));
-  if (currency.length) details.push(`Battle earnings · ${currency.map(([name, gain]) => `${amount(gain)} ${name}`).join(", ")}`);
-  details.push("Both routes synthesize affordable milestones immediately and keep current upgrades. Fight times include estimated retries and exclude player input delays.");
-  if (framed.reachedDuringPreparation) details.push("The farming route reaches the softcap during preparation.");
-  if (framed.reason === "quintessence_time_cap") details.push("This universe limits Q production to the first hour of the redraw.");
+  if (currency.length) details.push(`${t("FRAMED_Q_EARNINGS")} · ${currency.map(([name, gain]) => `${amount(gain)} ${currencyName(name)}`).join(", ")}`);
+  details.push(t("FRAMED_Q_COMMON_ASSUMPTIONS"));
+  if (framed.reachedDuringPreparation) details.push(t("FRAMED_Q_REACHED_DURING_PREP"));
+  if (framed.reason === "quintessence_time_cap") details.push(t("FRAMED_Q_CAPPED_HOUR"));
   const directMilestones = describeForecastNotes(direct);
   const framedMilestones = describeForecastNotes(framed);
   if (directMilestones && directMilestones === framedMilestones) details.push(directMilestones);
   else {
-    if (directMilestones) details.push(`Start Q now · ${directMilestones}`);
-    if (framedMilestones) details.push(`Farm Framed first · ${framedMilestones}`);
+    if (directMilestones) details.push(`${t("FRAMED_Q_START_NOW")} · ${directMilestones}`);
+    if (framedMilestones) details.push(`${t("FRAMED_Q_FARM_FIRST")} · ${framedMilestones}`);
   }
   const rows = [
-    { title: "Start Q now", detail: forecast(direct, horizonSeconds) },
-    { title: "Farm Framed first", detail: forecast(framed, horizonSeconds, plan.sampledPaths, plan.combatSample) },
+    { title: t("FRAMED_Q_START_NOW"), detail: forecast(direct, horizonSeconds) },
+    { title: t("FRAMED_Q_FARM_FIRST"), detail: forecast(framed, horizonSeconds, plan.sampledPaths, plan.combatSample) },
   ];
   if (plan.allFramedNow?.status && plan.allFramedNow.status !== "unsupported") {
-    rows.push({ title: "If all Framed paid out now", detail: `${forecast(plan.allFramedNow, horizonSeconds)} · hypothetical instant clear` });
+    rows.push({ title: t("FRAMED_Q_ALL_NOW"), detail: `${forecast(plan.allFramedNow, horizonSeconds)} · ${t("FRAMED_Q_INSTANT_CLEAR")}` });
   }
-  return { verdict, target: `Tier ${direct.nextTier} at ${amount(direct.threshold)} pending Q.`,
-    coverage: route.length ? `${complete}/${route.length} Framed maxed${plan.sampledPaths ? " on every sampled path" : ""} within ${duration(horizonSeconds)}.` : "", rows, details };
+  return { verdict, target: t("FRAMED_Q_TARGET_TIER", { tier: direct.nextTier, amount: amount(direct.threshold) }),
+    coverage: route.length ? t("FRAMED_Q_COVERAGE", { count: complete, total: route.length, sample: allPaths, time: duration(horizonSeconds) }) : "", rows, details };
 }

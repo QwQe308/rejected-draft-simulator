@@ -3,7 +3,7 @@ import { initWhatIf } from "./what-if.js";
 import { parseSaveEnvelope, isSteamSave } from "./save-format.js";
 import { readAnalysisResponse } from "./analysis-response.js";
 import { describeDecision, describeDecisionReason } from "./decision-reasons.js";
-import { boardQDigits, boardQReason, boardWins, describeBoardQSwitch, describeFramedQ, describeForecastNotes, formatPendingQ,
+import { boardQDigits, boardQReason, boardQRouteName, boardWins, describeBoardQ, describeBoardQSwitch, describeFramedQ, describeForecastNotes, formatPendingQ,
   formatReportedNumber } from "./framed-q-summary.js";
 import { initRedrawWatch } from "./redraw-watch.js";
 import { initFarmCheckpoint } from "./farm-checkpoint.js";
@@ -479,11 +479,11 @@ function validRedrawWindow() {
   const match = goal.match(/^\+?(\d+(?:\.\d*)?|\.\d+)(?:e([+-]?\d+))?$/i);
   const invalidGoal = els.nextMoveGoal.value === "pending_q" && goal !== "" &&
     (!match || !/[1-9]/.test(match[1]) || !Number.isSafeInteger(Number(match[2] ?? 0)));
-  const goalError = invalidGoal ? "Enter a positive pending Q goal, such as 1e400." : "";
+  const goalError = invalidGoal ? t("Q_GOAL_INPUT") : "";
   els.pendingQGoal.setCustomValidity(goalError);
   els.pendingQGoal.setAttribute("aria-invalid", String(invalidGoal));
   document.querySelector("#pendingQError").textContent = goalError;
-  const error = invalid ? "Enter a redraw time greater than zero and up to 1,440 minutes to update the forecast." : "";
+  const error = invalid ? t("Q_REDRAW_INPUT") : "";
   els.redrawMinutes.setCustomValidity(error);
   els.redrawMinutes.setAttribute("aria-invalid", String(invalid));
   document.querySelector("#redrawError").textContent = error;
@@ -753,7 +753,7 @@ async function analyze({ loadSlot = false, replay = null, newSeed = false, impor
     });
     const isCurrent = () => !controller.signal.aborted && generation === state.analysisGeneration &&
       !state.pendingAnalysis && els.saveInput.value === expectedInput;
-    const sourceLabel = name => fromSlot ? `Steam · ${name}` : (els.saveFile.files[0]?.name || "Pasted export");
+    const sourceLabel = name => fromSlot ? `Steam · ${name}` : (els.saveFile.files[0]?.name || t("PASTED_EXPORT"));
     const data = await readAnalysisResponse(response, (primary, source) => {
       if (!isCurrent()) return;
       // Older servers identify the active slot only in the completed response.
@@ -772,16 +772,16 @@ async function analyze({ loadSlot = false, replay = null, newSeed = false, impor
       renderBoard(primary.activeSketches, primary.recommendation);
       renderNextAction(primary);
       finishImportView();
-      showMessage(["Calculating strategy and comparisons.", ...primary.warnings.map((item) => item.message)].join(" "), "ok");
+      showMessage([t("ANALYSIS_STRATEGY_PROGRESS"), ...primary.warnings.map((item) => item.message)].join(" "), "ok");
     }, progress => {
       if (!isCurrent()) return;
       rememberRowFocus();
       document.body.classList.add("board-preview");
       renderBoard(progress.board ?? progress.roster, progress.boardDecision?.recommendation, true);
       renderNextAction(progress.boardDecision ?? {});
-      const status = progress.boardDecision ? "Calculating the target forecast…" :
-        progress.board ? "Choosing the next move…" : "Waiting for fight estimates…";
-      const wait = progress.queueWaitMs >= 1000 ? ` (queued for ${seconds(progress.queueWaitMs / 1000)})` : "";
+      const status = t(progress.boardDecision ? "ANALYSIS_TARGET_PROGRESS" :
+        progress.board ? "ANALYSIS_NEXT_MOVE_PROGRESS" : "ANALYSIS_FIGHT_PROGRESS");
+      const wait = progress.queueWaitMs >= 1000 ? t("ANALYSIS_QUEUE_PROGRESS", { time: seconds(progress.queueWaitMs / 1000) }) : "";
       showMessage(`${sourceLabel(progress.slotName)}${wait} · ${status}`, "ok");
     });
     if (controller.signal.aborted || generation !== state.analysisGeneration || els.saveInput.value !== expectedInput) return;
@@ -1259,13 +1259,14 @@ function traceStatuses(statuses = {}) {
 }
 
 function renderNextAction(analysis) {
-  const action = analysis.nextAction;
+  const qPlan = analysis.recommendation?.qPlan;
+  // The server generates English summaries for its API callers. The dashboard formats the same plan in its selected language.
+  const action = qPlan ? describeBoardQ(qPlan) : analysis.nextAction;
   els.nextActionPanel.hidden = !action;
   if (!action) {
     els.nextActionBody.replaceChildren();
     return;
   }
-  const qPlan = analysis.recommendation?.qPlan;
   document.querySelector("#nextActionLabel").textContent = analysis.nextMoveGoal === "target"
     ? t("NEXT_MOVE_FOR", { name: localizedSketchName(analysis.target) }) : t("NEXT_MOVE");
   const canCheckRoute = action.type === "no_target_farm" && analysis.targetBoardStatus === "available"
@@ -1382,22 +1383,23 @@ function renderDecisionEvidence(analysis) {
 function renderBoardQComparison(plan) {
   const details = document.createElement("details");
   const hasGoal = plan.goalAmount != null;
-  const routes = [{ name: "Synthesis alone", pendingQ: plan.baseline, goalChance: plan.baselineGoalChance }, ...plan.rows, ...(plan.routes ?? [])];
+  const baseline = { name: t("Q_SYNTHESIS_ALONE"), pendingQ: plan.baseline, goalChance: plan.baselineGoalChance };
+  const routes = [baseline, ...plan.rows, ...(plan.routes ?? [])];
   const digits = boardQDigits(plan);
   details.innerHTML = `<summary>${t("COMPARE_PENDING_Q")}</summary>
-    <table class="board-table q-comparison" aria-label="Projected pending Q by route">
-      <thead><tr><th scope="col">Route</th><th scope="col">Pending Q</th>${hasGoal ? '<th scope="col">Chance to reach goal</th>' : ""}</tr></thead>
+    <table class="board-table q-comparison" aria-label="${t("Q_TABLE_LABEL")}">
+      <thead><tr><th scope="col">${t("ROUTE")}</th><th scope="col">${t("Q_PENDING")}</th>${hasGoal ? `<th scope="col">${t("Q_CHANCE_TO_GOAL")}</th>` : ""}</tr></thead>
       <tbody>${routes.map(row => {
         const info = [];
         if (row.switchAfter) info.push(describeBoardQSwitch(row));
         if (row.wins > 0) info.push(boardWins(row));
         if (row.status && row.status !== "ok") info.push(boardQReason(row.reason ?? row.status));
-        return `<tr><th scope="row">${escapeHtml(row.name)}${info.length ? `<small>${escapeHtml(info.join(" · "))}</small>` : ""}</th>
-          <td title="${escapeHtml(row.pendingQ ?? "")}">${escapeHtml(formatPendingQ(row.pendingQ, digits))}</td>${hasGoal ? `<td>${row.goalChance == null ? "Unavailable" : percent(row.goalChance)}</td>` : ""}</tr>`;
+        return `<tr><th scope="row">${escapeHtml(boardQRouteName(row))}${info.length ? `<small>${escapeHtml(info.join(" · "))}</small>` : ""}</th>
+          <td title="${escapeHtml(row.pendingQ ?? "")}">${escapeHtml(formatPendingQ(row.pendingQ, digits))}</td>${hasGoal ? `<td>${row.goalChance == null ? t("Q_UNAVAILABLE") : percent(row.goalChance)}</td>` : ""}</tr>`;
       }).join("")}</tbody>
     </table>
-    <p>Synthesis runs throughout each route and claims affordable milestones. Farms keep current upgrades. Pending Q averages the sampled routes, including losses and recovery.</p>
-    ${plan.routesComplete === false ? "<p>Only part of the two-opponent search was evaluated.</p>" : ""}`;
+    <p>${t("Q_TABLE_NOTE")}</p>
+    ${plan.routesComplete === false ? `<p>${t("Q_TABLE_PAIR_SEARCH_LIMIT")}</p>` : ""}`;
   els.nextActionBody.append(details);
 }
 
