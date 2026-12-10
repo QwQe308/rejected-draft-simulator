@@ -1987,10 +1987,18 @@ async function checkChineseDashboard(browser, url) {
     await page.locator("#runAnalyzeButton").click();
     await completedAnalysis(imported);
     await page.locator("#nextMoveGoal").waitFor({ state: "visible" });
+    const farmCompared = page.waitForResponse(request => request.url().endsWith("/api/analyze"));
+    await page.locator("#nextMoveGoal").selectOption("target");
+    await completedAnalysis(farmCompared);
+    const action = page.locator("#nextActionBody");
+    await action.getByRole("heading", { name: "短期刷取未带来提升" }).waitFor();
+    await action.getByText("刷取计算", { exact: true }).click();
+    assert.match(await action.innerText(), /均未获胜.+最多模拟赢下 25 场.+配对试验/s);
+    assert.doesNotMatch(await action.innerText(), /Duct-Taped Banana|No wins against|short search|paired target trials/);
+
     const compared = page.waitForResponse(request => request.url().endsWith("/api/analyze"));
     await page.locator("#nextMoveGoal").selectOption("pending_q");
     await completedAnalysis(compared);
-    const action = page.locator("#nextActionBody");
     await action.getByRole("heading", { name: "持续合成至重绘" }).waitFor();
     await action.getByText("比较重绘时待领取的精粹", { exact: true }).click();
     const table = action.getByRole("table", { name: "各路线预计待领取精粹" });

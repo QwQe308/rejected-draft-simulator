@@ -80,14 +80,14 @@ export function renderLongFarmRoute(output, plan) {
   output.append(element("p", `Lower 95% bound ${rate(win.winRateLower95)} · win goal ${rate(plan.requestedTargetWinRate)}.`));
   if (stages.length) {
     const first = stages[0];
-    if (first.opening) output.append(element("p", describeFarmOpening(first.name, first.opening)));
+    if (first.opening) output.append(element("p", describeFarmOpening(sketchName(first), first.opening)));
     const firstStep = plan.status === "found" && !plan.patchWarning ? `Farm ${first.name} first` : `First tested helper: ${first.name}`;
     output.append(element("strong", `${firstStep} · reach ${count(first.to)} credited victories (+${count(first.wins)}).`));
     const details = document.createElement("details");
     const list = document.createElement("ol");
     for (const step of stages) {
       const text = `${step.name} · ${count(step.from)} → ${count(step.to)} (+${count(step.wins)})`;
-      const detail = step.opening ? describeFarmOpening(step.name, step.opening) : rate(step.winRate) + " helper win chance";
+      const detail = step.opening ? describeFarmOpening(sketchName(step), step.opening) : rate(step.winRate) + " helper win chance";
       list.append(element("li", text + " · " + detail));
     }
     details.append(element("summary", `Farm order (${stages.length} stages)`), list);

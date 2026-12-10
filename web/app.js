@@ -14,6 +14,7 @@ import { decisionTone } from "./decision-tone.js";
 import { boardWinChance, boardWinLabel, boardWinMeter } from "./board-odds.js";
 import { currencyName, gameStatName, labelForCode, language, rarityName, sketchName as localizedSketchName, t } from "./i18n.js";
 import { diagnosticBuild, diagnosticExtreme, diagnosticReason, diagnosticSanity, diagnosticWarning } from "./diagnostics-i18n.js";
+import { describeTargetFarm } from "./target-farm-summary.js";
 
 // Preserve changes for this page when browser storage is blocked or full.
 const sessionStorageFallback = new Map();
@@ -1274,13 +1275,18 @@ function renderNextAction(analysis) {
   const title = canCheckRoute ? t("ACTION_CHECK_BOARD")
     : language !== "en" && action.titleKey ? t(action.titleKey, { name: localizedSketchName(action.titleSketch) })
       : action.title;
-  const detail = language === "en" || !action.detailMessages ? action.detail : action.detailMessages.map(message => {
+  const farm = language !== "en" && action.notes?.length && analysis.recommendation?.farm
+    ? describeTargetFarm(analysis.recommendation) : null;
+  const detailMessages = language !== "en" ? action.detailMessages?.map(message => {
     const { key, reason, sketch, values = {} } = message;
     const time = values.time == null ? null : seconds(values.time, values.censored);
     if (!key) return [time, describeDecisionReason(reason)].filter(Boolean).join(" · ");
     const chance = values.zeroWins == null ? values.chance : t("ACTION_ZERO_WINS", { count: values.zeroWins });
     return t(key, { ...values, time: time ?? "--", chance, name: localizedSketchName(sketch) });
-  }).filter(Boolean).join(" ");
+  }) : null;
+  const detail = farm || detailMessages
+    ? [farm?.detail, ...(detailMessages ?? [])].filter(Boolean).join(" ") : action.detail;
+  const notes = farm?.notes ?? action.notes;
   els.nextActionBody.dataset.tone = canCheckRoute ? "neutral" : decisionTone(action);
   els.nextActionBody.innerHTML = `
     <h2>${escapeHtml(title)}</h2>
@@ -1303,13 +1309,13 @@ function renderNextAction(analysis) {
     line.append(" ", describeDecisionReason(reason));
     els.nextActionBody.append(line);
   }
-  if (action.notes?.length) {
+  if (notes?.length) {
     const details = document.createElement("details");
     const summary = document.createElement("summary");
     summary.textContent = action.type === "buy_upgrades" ? t("UPGRADES_TO_BUY")
       : t(action.batch?.reason === "buy_after_target_farm" ? "UPGRADES_AND_FARM" : "FARM_CALCULATION");
     details.append(summary);
-    for (const note of action.notes) {
+    for (const note of notes) {
       const line = document.createElement("p");
       line.textContent = note;
       details.append(line);

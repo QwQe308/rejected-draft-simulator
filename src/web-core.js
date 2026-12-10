@@ -1079,7 +1079,12 @@ function describeNextAction(recommendation, activeSketches, planningTarget, boar
         : `Win chance ${percentLabel(row.winRate)} · p90 ${secondsLabel(row.p90Seconds, row.p90Censored)}.`
         + (optionalRematch ? " Further farming has no projected net gain." : "")
         + (recommendation.reason === "best_board_reward_rate" ? " " + describeDecisionReason(recommendation.reason) : ""),
-      ...(showFarm && { notes: farm.notes }),
+      ...(showFarm && {
+        notes: farm.notes,
+        ...(target && { detailMessages: [
+          { key: "ACTION_TARGET_P90", values: { time: row.p90Seconds, censored: row.p90Censored } },
+        ] }),
+      }),
     };
   }
   if (softcap?.decision === "wait_softcap") {
